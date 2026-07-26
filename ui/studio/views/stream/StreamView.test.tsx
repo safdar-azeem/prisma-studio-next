@@ -1083,7 +1083,7 @@ describe("StreamView", () => {
     });
 
     const searchInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Global search"]',
+      'input[aria-label="Search events"]',
     );
 
     expect(searchInput?.value).toBe("req:req_*");
@@ -1124,10 +1124,10 @@ describe("StreamView", () => {
 
     expect(useStreamEventSearchMock).not.toHaveBeenCalled();
     expect(
-      container.querySelector('button[aria-label="Global search"]'),
+      container.querySelector('button[aria-label="Open search"]'),
     ).toBeNull();
     expect(
-      container.querySelector('input[aria-label="Global search"]'),
+      container.querySelector('input[aria-label="Search events"]'),
     ).toBeNull();
     expect(useStreamEventsMock.mock.calls.at(-1)?.[0]).toEqual(
       expect.objectContaining({
@@ -2376,10 +2376,10 @@ describe("StreamView", () => {
     );
     expect(aggregationButton?.textContent?.trim()).toBe("");
     expect(
-      startControls?.querySelector('button[aria-label="Global search"]'),
+      startControls?.querySelector('button[aria-label="Open search"]'),
     ).not.toBeNull();
     expect(
-      startControls?.querySelector('input[aria-label="Global search"]'),
+      startControls?.querySelector('input[aria-label="Search events"]'),
     ).not.toBeNull();
     expect(
       container.querySelector('[data-testid="stream-header-search-slot"]')
@@ -2455,12 +2455,6 @@ describe("StreamView", () => {
     expect(getNavigationStateValue("streamFollowParam")).toBe("tail");
     expect(getNavigationStateValue("streamAggregationsParam")).toBeNull();
     expect(getNavigationStateValue("streamAggregationRangeParam")).toBeNull();
-
-    act(() => {
-      startControls
-        ?.querySelector<HTMLButtonElement>('button[aria-label="Global search"]')
-        ?.click();
-    });
 
     expect(
       startControls?.querySelector('[data-row-search-open="true"]')?.className,
