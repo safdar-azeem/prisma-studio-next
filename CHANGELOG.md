@@ -1,4 +1,8 @@
-# @prisma/studio-core
+# prisma-studio-next
+
+> Renamed from `@prisma/studio-core`. Entries below `0.33.0` were released by the
+> upstream project under that name and are kept verbatim as release history.
+
 
 ## 0.33.0
 
