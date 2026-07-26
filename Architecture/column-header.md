@@ -66,7 +66,8 @@ This architecture governs:
 - Dragging a pinned column over an unpinned column (or the reverse) MUST NOT preview a reorder and MUST NOT commit a reorder.
 - While dragging across incompatible zones, the dragged header MUST continue to follow the pointer without reflowing other headers.
 - If the pointer is released without a direct compatible drop target, drag resolution SHOULD use the last compatible hover target (or directional in-zone fallback) to avoid flaky no-op drops.
-- The sticky top-left row-selection spacer header MUST remain above the pinned row-selector body cells while scrolling, so the corner header never gets occluded by the left selector column.
+- The sticky top-left row-selection header MUST remain above the pinned row-selector body cells while scrolling, so the corner header never gets occluded by the left selector column.
+- That header MUST show the select-all checkbox chrome (checked / unchecked / indeterminate) while keeping `DataGrid` responsible for the click/drag selection gestures.
 
 ## Testing Requirements
 
