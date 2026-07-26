@@ -106,6 +106,112 @@ export async function seedDatabase(connectionString: string): Promise<void> {
         )
       `);
 
+      // Domain-prefixed tables for automatic navigation grouping. Studio
+      // derives groups from these names at runtime; nothing here is a
+      // hard-coded grouping rule inside the feature itself.
+      await transaction.unsafe(`
+        create table if not exists billing_accounts (
+          id text primary key,
+          organization_id text not null references organizations(id) on delete cascade,
+          name text not null,
+          currency text not null check (currency in ('USD', 'EUR', 'GBP')),
+          status text not null check (status in ('active', 'past_due', 'closed')),
+          balance numeric(12, 2) not null default 0,
+          created_at timestamptz not null default now()
+        )
+      `);
+
+      await transaction.unsafe(`
+        create table if not exists billing_invoices (
+          id text primary key,
+          account_id text not null references billing_accounts(id) on delete cascade,
+          invoice_number text not null unique,
+          status text not null check (status in ('draft', 'open', 'paid', 'void')),
+          amount numeric(12, 2) not null check (amount >= 0),
+          issued_at timestamptz not null default now(),
+          due_at timestamptz not null
+        )
+      `);
+
+      await transaction.unsafe(`
+        create table if not exists billing_payments (
+          id text primary key,
+          invoice_id text not null references billing_invoices(id) on delete cascade,
+          amount numeric(12, 2) not null check (amount > 0),
+          method text not null check (method in ('card', 'ach', 'wire')),
+          status text not null check (status in ('pending', 'succeeded', 'failed')),
+          paid_at timestamptz
+        )
+      `);
+
+      await transaction.unsafe(`
+        create table if not exists support_agents (
+          id text primary key,
+          organization_id text not null references organizations(id) on delete cascade,
+          team_member_id text references team_members(id) on delete set null,
+          display_name text not null,
+          email text not null,
+          is_available boolean not null default true
+        )
+      `);
+
+      await transaction.unsafe(`
+        create table if not exists support_tickets (
+          id text primary key,
+          organization_id text not null references organizations(id) on delete cascade,
+          agent_id text references support_agents(id) on delete set null,
+          subject text not null,
+          status text not null check (status in ('open', 'pending', 'resolved', 'closed')),
+          priority integer not null check (priority between 1 and 4),
+          tags text[] not null default array[]::text[],
+          meta jsonb not null default '{}'::jsonb,
+          opened_at timestamptz not null default now(),
+          closed_at timestamptz
+        )
+      `);
+
+      await transaction.unsafe(`
+        create table if not exists support_comments (
+          id text primary key,
+          ticket_id text not null references support_tickets(id) on delete cascade,
+          agent_id text references support_agents(id) on delete set null,
+          body text not null,
+          is_internal boolean not null default false,
+          created_at timestamptz not null default now()
+        )
+      `);
+
+      await transaction.unsafe(`
+        create table if not exists inventory_warehouses (
+          id text primary key,
+          organization_id text not null references organizations(id) on delete cascade,
+          name text not null,
+          region text not null,
+          is_active boolean not null default true
+        )
+      `);
+
+      await transaction.unsafe(`
+        create table if not exists inventory_items (
+          id text primary key,
+          sku text not null unique,
+          name text not null,
+          unit text not null,
+          attributes jsonb not null default '{}'::jsonb
+        )
+      `);
+
+      await transaction.unsafe(`
+        create table if not exists inventory_movements (
+          id text primary key,
+          warehouse_id text not null references inventory_warehouses(id) on delete cascade,
+          item_id text not null references inventory_items(id) on delete restrict,
+          quantity integer not null,
+          reason text not null check (reason in ('receive', 'ship', 'adjust')),
+          moved_at timestamptz not null default now()
+        )
+      `);
+
       await transaction.unsafe(`
         create table if not exists all_data_types (
           id integer primary key,
@@ -207,13 +313,58 @@ export async function seedDatabase(connectionString: string): Promise<void> {
         )
       `);
 
+      // Second schema gets its own detectable prefix group so schema switching
+      // and cross-schema navigation can be validated with grouping enabled.
+      await transaction.unsafe(`
+        create table if not exists test_app.shipping_carriers (
+          id integer primary key,
+          name text not null,
+          code text not null unique,
+          is_active boolean not null default true
+        )
+      `);
+
+      await transaction.unsafe(`
+        create table if not exists test_app.shipping_shipments (
+          id integer primary key,
+          order_id integer not null references test_app.orders(id) on delete cascade,
+          carrier_id integer not null references test_app.shipping_carriers(id) on delete restrict,
+          tracking_number text not null unique,
+          status text not null check (status in ('label_created', 'in_transit', 'delivered', 'exception')),
+          shipped_at timestamptz not null default now()
+        )
+      `);
+
+      await transaction.unsafe(`
+        create table if not exists test_app.shipping_packages (
+          id integer primary key,
+          shipment_id integer not null references test_app.shipping_shipments(id) on delete cascade,
+          weight_kg numeric(8, 3) not null check (weight_kg > 0),
+          length_cm numeric(8, 2) not null check (length_cm > 0),
+          width_cm numeric(8, 2) not null check (width_cm > 0),
+          height_cm numeric(8, 2) not null check (height_cm > 0)
+        )
+      `);
+
       await transaction.unsafe(`
         truncate table
+          test_app.shipping_packages,
+          test_app.shipping_shipments,
+          test_app.shipping_carriers,
           test_app.order_items,
           test_app.orders,
           test_app.products,
           test_app.customers,
           all_data_types,
+          inventory_movements,
+          inventory_items,
+          inventory_warehouses,
+          support_comments,
+          support_tickets,
+          support_agents,
+          billing_payments,
+          billing_invoices,
+          billing_accounts,
           incidents,
           feature_flags,
           team_members,
@@ -269,6 +420,40 @@ export async function seedDatabase(connectionString: string): Promise<void> {
           (1, 1, 1, 2),
           (2, 1, 2, 1),
           (3, 2, 3, 4)
+      `);
+
+      await transaction.unsafe(`
+        insert into test_app.shipping_carriers (id, name, code, is_active) values
+          (1, 'Northline Express', 'NLX', true),
+          (2, 'Harbor Parcel', 'HBP', true),
+          (3, 'Legacy Freight', 'LGF', false)
+      `);
+
+      await transaction.unsafe(`
+        insert into test_app.shipping_shipments (
+          id,
+          order_id,
+          carrier_id,
+          tracking_number,
+          status,
+          shipped_at
+        ) values
+          (1, 1, 1, 'NLX-10001', 'delivered', now() - interval '2 days'),
+          (2, 2, 2, 'HBP-20002', 'in_transit', now() - interval '6 hours')
+      `);
+
+      await transaction.unsafe(`
+        insert into test_app.shipping_packages (
+          id,
+          shipment_id,
+          weight_kg,
+          length_cm,
+          width_cm,
+          height_cm
+        ) values
+          (1, 1, 2.450, 30.00, 20.00, 12.00),
+          (2, 1, 1.100, 18.00, 14.00, 8.00),
+          (3, 2, 4.800, 40.00, 30.00, 20.00)
       `);
 
       await transaction.unsafe(`
@@ -337,6 +522,371 @@ export async function seedDatabase(connectionString: string): Promise<void> {
             0,
             '[{"segment": "internal", "region": "us-west-2"}]'::jsonb,
             now() - interval '8 hours'
+          )
+      `);
+
+      await transaction.unsafe(`
+        insert into billing_accounts (
+          id,
+          organization_id,
+          name,
+          currency,
+          status,
+          balance,
+          created_at
+        ) values
+          (
+            'bill_acct_acme',
+            'org_acme',
+            'Acme Labs primary',
+            'USD',
+            'active',
+            420.50,
+            now() - interval '90 days'
+          ),
+          (
+            'bill_acct_northwind',
+            'org_northwind',
+            'Northwind Retail primary',
+            'EUR',
+            'past_due',
+            -85.00,
+            now() - interval '40 days'
+          ),
+          (
+            'bill_acct_harbor',
+            'org_harbor',
+            'Harbor Logistics EU',
+            'EUR',
+            'active',
+            0,
+            now() - interval '20 days'
+          )
+      `);
+
+      await transaction.unsafe(`
+        insert into billing_invoices (
+          id,
+          account_id,
+          invoice_number,
+          status,
+          amount,
+          issued_at,
+          due_at
+        ) values
+          (
+            'bill_inv_1001',
+            'bill_acct_acme',
+            'INV-1001',
+            'paid',
+            250.00,
+            now() - interval '30 days',
+            now() - interval '16 days'
+          ),
+          (
+            'bill_inv_1002',
+            'bill_acct_acme',
+            'INV-1002',
+            'open',
+            175.50,
+            now() - interval '5 days',
+            now() + interval '9 days'
+          ),
+          (
+            'bill_inv_2001',
+            'bill_acct_northwind',
+            'INV-2001',
+            'open',
+            85.00,
+            now() - interval '12 days',
+            now() - interval '2 days'
+          ),
+          (
+            'bill_inv_3001',
+            'bill_acct_harbor',
+            'INV-3001',
+            'draft',
+            640.00,
+            now() - interval '1 day',
+            now() + interval '29 days'
+          )
+      `);
+
+      await transaction.unsafe(`
+        insert into billing_payments (
+          id,
+          invoice_id,
+          amount,
+          method,
+          status,
+          paid_at
+        ) values
+          (
+            'bill_pay_9001',
+            'bill_inv_1001',
+            250.00,
+            'card',
+            'succeeded',
+            now() - interval '28 days'
+          ),
+          (
+            'bill_pay_9002',
+            'bill_inv_2001',
+            40.00,
+            'ach',
+            'pending',
+            null
+          ),
+          (
+            'bill_pay_9003',
+            'bill_inv_1002',
+            50.00,
+            'wire',
+            'failed',
+            now() - interval '2 days'
+          )
+      `);
+
+      await transaction.unsafe(`
+        insert into support_agents (
+          id,
+          organization_id,
+          team_member_id,
+          display_name,
+          email,
+          is_available
+        ) values
+          (
+            'sup_agent_ava',
+            'org_acme',
+            'usr_ava',
+            'Ava Patel',
+            'ava.support@acme.example',
+            true
+          ),
+          (
+            'sup_agent_maya',
+            'org_northwind',
+            'usr_maya',
+            'Maya Rodriguez',
+            'maya.support@northwind.example',
+            true
+          ),
+          (
+            'sup_agent_liam',
+            'org_acme',
+            'usr_liam',
+            'Liam Chen',
+            'liam.support@acme.example',
+            false
+          )
+      `);
+
+      await transaction.unsafe(`
+        insert into support_tickets (
+          id,
+          organization_id,
+          agent_id,
+          subject,
+          status,
+          priority,
+          tags,
+          meta,
+          opened_at,
+          closed_at
+        ) values
+          (
+            'sup_tkt_501',
+            'org_acme',
+            'sup_agent_ava',
+            'Invoice PDF export fails for enterprise seats',
+            'open',
+            1,
+            array['billing', 'pdf'],
+            '{"channel": "email", "customer_tier": "enterprise"}'::jsonb,
+            now() - interval '6 hours',
+            null
+          ),
+          (
+            'sup_tkt_502',
+            'org_northwind',
+            'sup_agent_maya',
+            'Warehouse sync stuck in retry loop',
+            'pending',
+            2,
+            array['warehouse', 'sync'],
+            '{"channel": "chat", "customer_tier": "pro"}'::jsonb,
+            now() - interval '2 days',
+            null
+          ),
+          (
+            'sup_tkt_503',
+            'org_acme',
+            'sup_agent_liam',
+            'Onboarding checklist missing SSO step',
+            'resolved',
+            3,
+            array['onboarding', 'sso'],
+            '{"channel": "portal", "customer_tier": "enterprise"}'::jsonb,
+            now() - interval '5 days',
+            now() - interval '3 days'
+          )
+      `);
+
+      await transaction.unsafe(`
+        insert into support_comments (
+          id,
+          ticket_id,
+          agent_id,
+          body,
+          is_internal,
+          created_at
+        ) values
+          (
+            'sup_cmt_1',
+            'sup_tkt_501',
+            'sup_agent_ava',
+            'Reproduced with an enterprise seat on Chrome 128.',
+            false,
+            now() - interval '5 hours'
+          ),
+          (
+            'sup_cmt_2',
+            'sup_tkt_501',
+            'sup_agent_liam',
+            'Likely related to the partial refunds flag rollout.',
+            true,
+            now() - interval '4 hours'
+          ),
+          (
+            'sup_cmt_3',
+            'sup_tkt_502',
+            'sup_agent_maya',
+            'Asked the customer for the latest sync job id.',
+            false,
+            now() - interval '1 day'
+          ),
+          (
+            'sup_cmt_4',
+            'sup_tkt_503',
+            'sup_agent_liam',
+            'Docs updated; closing after customer confirmation.',
+            false,
+            now() - interval '3 days'
+          )
+      `);
+
+      await transaction.unsafe(`
+        insert into inventory_warehouses (
+          id,
+          organization_id,
+          name,
+          region,
+          is_active
+        ) values
+          (
+            'inv_wh_east',
+            'org_acme',
+            'East Coast DC',
+            'us-east-1',
+            true
+          ),
+          (
+            'inv_wh_eu',
+            'org_harbor',
+            'Rotterdam Hub',
+            'eu-central-1',
+            true
+          ),
+          (
+            'inv_wh_west',
+            'org_northwind',
+            'Oregon Overflow',
+            'us-west-2',
+            false
+          )
+      `);
+
+      await transaction.unsafe(`
+        insert into inventory_items (id, sku, name, unit, attributes) values
+          (
+            'inv_item_qa',
+            'QA-001',
+            'Query Analyzer appliance',
+            'each',
+            '{"weight_kg": 4.2, "fragile": true}'::jsonb
+          ),
+          (
+            'inv_item_lm',
+            'LM-002',
+            'Latency Monitor kit',
+            'each',
+            '{"weight_kg": 1.1, "fragile": false}'::jsonb
+          ),
+          (
+            'inv_item_sm',
+            'SM-003',
+            'Schema Mapper module',
+            'each',
+            '{"weight_kg": 0.8, "fragile": true}'::jsonb
+          ),
+          (
+            'inv_item_cable',
+            'CB-010',
+            'Sensor trunk cable',
+            'meter',
+            '{"weight_kg": 0.05, "color": "black"}'::jsonb
+          )
+      `);
+
+      await transaction.unsafe(`
+        insert into inventory_movements (
+          id,
+          warehouse_id,
+          item_id,
+          quantity,
+          reason,
+          moved_at
+        ) values
+          (
+            'inv_mv_1',
+            'inv_wh_east',
+            'inv_item_qa',
+            12,
+            'receive',
+            now() - interval '10 days'
+          ),
+          (
+            'inv_mv_2',
+            'inv_wh_east',
+            'inv_item_qa',
+            -3,
+            'ship',
+            now() - interval '3 days'
+          ),
+          (
+            'inv_mv_3',
+            'inv_wh_eu',
+            'inv_item_lm',
+            40,
+            'receive',
+            now() - interval '8 days'
+          ),
+          (
+            'inv_mv_4',
+            'inv_wh_eu',
+            'inv_item_cable',
+            250,
+            'receive',
+            now() - interval '7 days'
+          ),
+          (
+            'inv_mv_5',
+            'inv_wh_west',
+            'inv_item_sm',
+            -2,
+            'adjust',
+            now() - interval '1 day'
           )
       `);
 
