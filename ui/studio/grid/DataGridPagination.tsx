@@ -126,7 +126,15 @@ export function DataGridPagination(props: DataGridPaginationProps) {
 
   return (
     <div className="rounded-b-lg overflow-visible sticky bottom-0 left-0 border-t-0 w-full z-20 p-0">
-      <div className="flex items-center justify-between gap-2 py-3 px-2 border-t border-table-border backdrop-blur-sm bg-background/90">
+      <div className="flex items-center justify-end gap-2 py-1.5 px-2 border-t border-table-border backdrop-blur-sm bg-background/90">
+        {rowCountLabel == null ? null : (
+          <span
+            className="mr-auto shrink-0 px-1 font-sans text-xs font-medium text-muted-foreground tabular-nums"
+            data-testid="data-grid-row-count"
+          >
+            {rowCountLabel}
+          </span>
+        )}
         {variant === "basic" ? (
           <div className="flex items-center gap-2">
             <Button
@@ -206,7 +214,7 @@ export function DataGridPagination(props: DataGridPaginationProps) {
                   undefined
                 }
                 className={cn(
-                  "h-9 w-9 rounded-none border-0 border-r border-input shadow-none",
+                  "h-7 w-7 rounded-none border-0 border-r border-input shadow-none",
                   controlsDisabled ? "opacity-70" : undefined,
                 )}
                 onMouseDown={handleBlockedMouseDown}
@@ -242,7 +250,7 @@ export function DataGridPagination(props: DataGridPaginationProps) {
                   undefined
                 }
                 className={cn(
-                  "h-9 w-9 rounded-none border-0 border-r border-input shadow-none",
+                  "h-7 w-7 rounded-none border-0 border-r border-input shadow-none",
                   controlsDisabled ? "opacity-70" : undefined,
                 )}
                 onMouseDown={handleBlockedMouseDown}
@@ -265,7 +273,7 @@ export function DataGridPagination(props: DataGridPaginationProps) {
               >
                 <ChevronLeft data-icon="inline-start" />
               </Button>
-              <div className="flex items-center gap-2 border-r border-input px-3 font-sans text-xs font-medium text-foreground tabular-nums">
+              <div className="flex items-center gap-1.5 border-r border-input px-2 font-sans text-xs font-medium text-foreground tabular-nums">
                 <Input
                   aria-disabled={shouldBlockInteraction || undefined}
                   aria-label="Page number"
@@ -274,7 +282,7 @@ export function DataGridPagination(props: DataGridPaginationProps) {
                   type="text"
                   value={pageDraft}
                   className={cn(
-                    "h-9 w-auto min-w-0 rounded-none border-0 px-1 text-right font-sans text-xs text-foreground tabular-nums shadow-none focus-visible:ring-0",
+                    "h-7 w-auto min-w-0 rounded-none border-0 px-1 text-right font-sans text-xs text-foreground tabular-nums shadow-none focus-visible:ring-0",
                     (shouldBlockInteraction || shouldDisablePageControls) &&
                       "opacity-70",
                   )}
@@ -327,8 +335,8 @@ export function DataGridPagination(props: DataGridPaginationProps) {
                     size="sm"
                     disabled={shouldDisablePageControls}
                     className={cn(
-                      "h-9 rounded-none border-0 border-r border-input px-3 shadow-none font-sans text-xs font-medium",
-                      "justify-between gap-2 whitespace-nowrap",
+                      "h-7 rounded-none border-0 border-r border-input px-2 shadow-none font-sans text-xs font-medium",
+                      "justify-between gap-1.5 whitespace-nowrap",
                       controlsDisabled ? "opacity-70" : undefined,
                     )}
                     onMouseDown={handleBlockedMouseDown}
@@ -341,7 +349,7 @@ export function DataGridPagination(props: DataGridPaginationProps) {
                       handleBlockedInteraction();
                     }}
                   >
-                    <span>{pageSize} rows per page</span>
+                    <span>{pageSize} rows</span>
                     <ChevronDown data-icon="inline-end" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -382,7 +390,7 @@ export function DataGridPagination(props: DataGridPaginationProps) {
                   shouldBlockInteraction || !table.getCanNextPage() || undefined
                 }
                 className={cn(
-                  "h-9 w-9 rounded-none border-0 border-r border-input shadow-none",
+                  "h-7 w-7 rounded-none border-0 border-r border-input shadow-none",
                   controlsDisabled ? "opacity-70" : undefined,
                 )}
                 onMouseDown={handleBlockedMouseDown}
@@ -414,7 +422,7 @@ export function DataGridPagination(props: DataGridPaginationProps) {
                   shouldBlockInteraction || !table.getCanNextPage() || undefined
                 }
                 className={cn(
-                  "h-9 w-9 rounded-none border-0 shadow-none",
+                  "h-7 w-7 rounded-none border-0 shadow-none",
                   controlsDisabled ? "opacity-70" : undefined,
                 )}
                 onMouseDown={handleBlockedMouseDown}
@@ -441,7 +449,7 @@ export function DataGridPagination(props: DataGridPaginationProps) {
             <div
               className={cn(
                 buttonVariants({ size: "default", variant: "outline" }),
-                "h-9 gap-3 px-3 font-sans text-xs shadow-sm",
+                "h-7 gap-2 px-2 font-sans text-xs shadow-sm",
                 shouldBlockInteraction && "opacity-70",
               )}
             >
@@ -468,14 +476,6 @@ export function DataGridPagination(props: DataGridPaginationProps) {
               </Label>
             </div>
           </div>
-        )}
-        {rowCountLabel == null ? null : (
-          <span
-            className="shrink-0 px-1 font-sans text-xs font-medium text-muted-foreground tabular-nums"
-            data-testid="data-grid-row-count"
-          >
-            {rowCountLabel}
-          </span>
         )}
       </div>
     </div>
