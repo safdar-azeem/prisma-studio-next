@@ -20,11 +20,14 @@ It is responsible for:
 
 1. building the browser JS from `demo/ppg-dev/client.tsx`
 2. processing `ui/index.css` through the repo PostCSS pipeline
-3. injecting those prebuilt assets into the bundled server through `virtual:prebuilt-assets`
-4. copying Prisma Dev runtime assets into `bundle/` with their stable filenames
-5. bundling Prisma Streams local's worker into `touch/processor_worker.js`
-6. copying the worker's vendored `hash_vendor/` files into `touch/`
-7. writing a self-contained output directory whose entrypoint is `bundle/server.bundle.js`
+3. embedding `favicon.ico` from the Studio repo root into `virtual:prebuilt-assets` so `/favicon.ico` is served in deploy mode
+4. injecting those prebuilt assets into the bundled server through `virtual:prebuilt-assets`
+5. copying Prisma Dev runtime assets into `bundle/` with their stable filenames
+6. bundling Prisma Streams local's worker into `touch/processor_worker.js`
+7. copying the worker's vendored `hash_vendor/` files into `touch/`
+8. writing a self-contained output directory whose entrypoint is `bundle/server.bundle.js`
+
+In local development mode the demo HTML links to `/favicon.ico`, and the server loads that file from the Studio repo root into `builtAssets` on each asset rebuild.
 
 ## Prisma Dev Runtime Assets
 
