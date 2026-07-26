@@ -1,6 +1,6 @@
 {
   "name": "prisma-studio-next",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A redesigned Prisma Studio database editor with automatic database grouping, better data management, seamless shard switching, and a cleaner, more polished interface. Fork of @prisma/studio-core.",
   "author": "safdar-azeem",
   "repository": {
