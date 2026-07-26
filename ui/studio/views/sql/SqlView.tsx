@@ -32,7 +32,10 @@ import { useNavigation } from "../../../hooks/use-navigation";
 import type { CellProps } from "../../cell/Cell";
 import { Cell } from "../../cell/Cell";
 import { getCell } from "../../cell/get-cell";
+import { SelectHeaderCell } from "../../cell/SelectHeaderCell";
+import { SelectRowCell } from "../../cell/SelectRowCell";
 import { useStudio } from "../../context";
+import { cn } from "../../../lib/utils";
 import { DataGrid, type DataGridProps } from "../../grid/DataGrid";
 import { DataGridDraggableHeaderCell } from "../../grid/DataGridDraggableHeaderCell";
 import { DataGridHeader } from "../../grid/DataGridHeader";
@@ -103,15 +106,27 @@ const SQL_ROW_SELECTION_COLUMN_DEF = {
   size: 35,
   minSize: 35,
   header({ table }) {
-    void table;
     return (props: Omit<CellProps, "children" | "ref">) => {
-      return <TableHead {...props} aria-label="Row selection spacer" />;
+      return (
+        <TableHead
+          {...props}
+          aria-label="Select all rows"
+          className={cn(props.className, "p-0")}
+        >
+          <div className="flex h-(--studio-cell-height) w-full items-center justify-center">
+            <SelectHeaderCell readonly={false} table={table} />
+          </div>
+        </TableHead>
+      );
     };
   },
   cell({ row }) {
-    void row;
     return (props: Omit<CellProps, "children" | "ref">) => {
-      return <Cell data-select="true" {...props} />;
+      return (
+        <Cell data-select="true" {...props}>
+          <SelectRowCell readonly={false} row={row} />
+        </Cell>
+      );
     };
   },
 } satisfies ColumnDef<Record<string, unknown>>;
