@@ -268,7 +268,13 @@ describe("build-compute", () => {
         const faviconResponse = await fetch(
           `http://127.0.0.1:${port}/favicon.ico`,
         );
-        expect(faviconResponse.status).toBe(204);
+        expect(faviconResponse.status).toBe(200);
+        expect(faviconResponse.headers.get("content-type")).toBe(
+          "image/x-icon",
+        );
+        expect((await faviconResponse.arrayBuffer()).byteLength).toBeGreaterThan(
+          0,
+        );
       } finally {
         serverProcess.kill("SIGTERM");
         if (
