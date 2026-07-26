@@ -6,3 +6,16 @@ You may not remove or obscure logos, UI marks, or references to Prisma unless yo
 
 See: https://www.prisma.io/terms
 
+
+---
+
+Fork provenance
+---------------
+
+This package is published as `prisma-studio-next` and is a fork of
+`@prisma/studio-core` (https://github.com/prisma/studio), Copyright Prisma Data, Inc.,
+licensed under the Apache License 2.0.
+
+It is renamed only so that it is not published under, or confused with, Prisma's official
+package name. The Apache-2.0 license and the Prisma brand terms above are unchanged and
+continue to apply: Prisma logos, UI marks and references to Prisma are preserved.
