@@ -18,8 +18,12 @@ import {
 import { Input } from "@/ui/components/ui/input";
 import { cn } from "@/ui/lib/utils";
 
+import { shouldCollapseExpandableSearchControl } from "../../hooks/expandable-search-viewport";
+
 interface ExpandableSearchControlProps {
   alignment?: "left" | "right";
+  /** Accessible name for the search field. Defaults to a trimmed placeholder. */
+  ariaLabel?: string;
   disabled?: boolean;
   expandedWidthClassName?: string;
   onBlockedInteraction?: () => void;
@@ -48,13 +52,16 @@ interface ExpandableSearchControlProps {
 export function ExpandableSearchControl(props: ExpandableSearchControlProps) {
   const {
     alignment = "right",
+    ariaLabel,
     disabled = false,
-    expandedWidthClassName = "w-56",
+    expandedWidthClassName = "w-80",
     onBlockedInteraction,
-    placeholder = "Global search",
+    placeholder = "Search rows...",
     rowSearch,
     supportsSearch,
   } = props;
+  const resolvedAriaLabel =
+    ariaLabel ?? (placeholder.replace(/\.\.\.$/, "").trim() || "Search");
   const {
     acceptSearchSuggestion,
     closeRowSearch,
@@ -108,6 +115,25 @@ export function ExpandableSearchControl(props: ExpandableSearchControlProps) {
   }, [searchSuggestions]);
   const hasSearchAssistPanel =
     isSearchInputInvalid || searchSuggestions.length > 0;
+  const isCompactViewport = shouldCollapseExpandableSearchControl();
+  // Desktop always shows the field, even if persisted UI state still says
+  // closed from an older expand-on-click session.
+  const isInputVisible = isRowSearchOpen || !isCompactViewport;
+  const shortcutHint = isCompactViewport ? null : "⌘F";
+
+  useEffect(() => {
+    if (!supportsSearch || disabled || isCompactViewport || isRowSearchOpen) {
+      return;
+    }
+
+    openRowSearch();
+  }, [
+    disabled,
+    isCompactViewport,
+    isRowSearchOpen,
+    openRowSearch,
+    supportsSearch,
+  ]);
 
   useEffect(() => {
     if (!disabled) {
@@ -232,19 +258,21 @@ export function ExpandableSearchControl(props: ExpandableSearchControlProps) {
   return (
     <div
       className={cn(
-        "relative h-9 transition-[width] duration-200 ease-out",
-        isRowSearchOpen ? expandedWidthClassName : "w-9",
+        "relative h-9 min-w-0 transition-[width] duration-200 ease-out",
+        // Persistently wide while open (desktop default). Compact layouts may
+        // collapse to the icon button when search is closed.
+        isInputVisible ? expandedWidthClassName : "w-9",
       )}
-      data-row-search-open={isRowSearchOpen ? "true" : "false"}
+      data-row-search-open={isInputVisible ? "true" : "false"}
     >
       <Button
         aria-disabled={disabled || undefined}
-        aria-label="Global search"
+        aria-label="Open search"
         className={cn(
           "absolute top-0 min-w-9 w-auto px-2 transition-opacity duration-200",
           alignment === "left" ? "left-0" : "right-0",
           disabled && "opacity-70",
-          isRowSearchOpen && "pointer-events-none opacity-0",
+          isInputVisible && "pointer-events-none opacity-0",
         )}
         onClick={() => {
           if (disabled) {
@@ -265,19 +293,26 @@ export function ExpandableSearchControl(props: ExpandableSearchControlProps) {
         className={cn(
           "absolute top-1/2 z-40 w-full -translate-y-1/2 transition-[opacity,transform] duration-200 ease-out will-change-transform",
           alignment === "left" ? "left-0 origin-left" : "right-0 origin-right",
-          isRowSearchOpen
+          isInputVisible
             ? "scale-x-100 opacity-100"
             : "pointer-events-none scale-x-0 opacity-0",
         )}
         data-row-search-input-wrapper
       >
         <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+          />
           <Input
             aria-disabled={disabled || undefined}
             aria-invalid={isSearchInputInvalid || undefined}
-            aria-label="Global search"
+            aria-label={resolvedAriaLabel}
             className={cn(
-              "h-9 w-full bg-background pr-10 shadow-none",
+              "h-9 w-full min-w-0 bg-background pl-8 shadow-none",
+              searchInput.trim().length > 0 || isCompactViewport
+                ? "pr-10"
+                : "pr-12",
               disabled && "opacity-70",
             )}
             data-search-syntax-message={searchValidationMessage ?? undefined}
@@ -290,6 +325,10 @@ export function ExpandableSearchControl(props: ExpandableSearchControlProps) {
               }
 
               if (event.currentTarget.value.trim().length > 0) {
+                return;
+              }
+
+              if (!isCompactViewport) {
                 return;
               }
 
@@ -309,12 +348,15 @@ export function ExpandableSearchControl(props: ExpandableSearchControlProps) {
               }
             }}
             onFocus={(event) => {
-              if (!disabled) {
+              if (disabled) {
+                handleBlockedInteraction();
+                event.currentTarget.blur();
                 return;
               }
 
-              handleBlockedInteraction();
-              event.currentTarget.blur();
+              if (!isRowSearchOpen) {
+                openRowSearch();
+              }
             }}
             onKeyDown={(event) => {
               handleInputKeyDown(event);
@@ -325,29 +367,35 @@ export function ExpandableSearchControl(props: ExpandableSearchControlProps) {
             ref={rowSearchInputRef}
             value={searchInput}
           />
-          <Button
-            aria-disabled={disabled || undefined}
-            aria-label="Close search"
-            className="absolute right-1 top-1/2 size-7 -translate-y-1/2 rounded-sm shadow-none"
-            data-testid="search-close-button"
-            onClick={() => {
-              if (disabled) {
-                handleBlockedInteraction();
-                return;
-              }
+          {searchInput.trim().length > 0 || isCompactViewport ? (
+            <Button
+              aria-disabled={disabled || undefined}
+              aria-label={isCompactViewport ? "Close search" : "Clear search"}
+              className="absolute right-1 top-1/2 size-7 -translate-y-1/2 rounded-sm shadow-none"
+              data-testid="search-close-button"
+              onClick={() => {
+                if (disabled) {
+                  handleBlockedInteraction();
+                  return;
+                }
 
-              closeRowSearch();
-            }}
-            onMouseDown={(event) => {
-              event.preventDefault();
-              handleBlockedMouseDown(event);
-            }}
-            size="icon"
-            type="button"
-            variant="ghost"
-          >
-            <X />
-          </Button>
+                closeRowSearch();
+              }}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                handleBlockedMouseDown(event);
+              }}
+              size="icon"
+              type="button"
+              variant="ghost"
+            >
+              <X />
+            </Button>
+          ) : shortcutHint ? (
+            <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[10px] leading-none font-medium text-muted-foreground">
+              {shortcutHint}
+            </kbd>
+          ) : null}
         </div>
         {hasSearchAssistPanel ? (
           <div
