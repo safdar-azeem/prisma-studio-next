@@ -1,6 +1,6 @@
 # https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository
 name: Feature request
-description: Suggest an improvement to Prisma Studio (@prisma/studio-core)
+description: Suggest an improvement to Prisma Studio (prisma-studio-next)
 labels: ['kind/feature']
 body:
   - type: markdown
