@@ -9,13 +9,18 @@ export interface SelectHeaderCellProps {
 
 export function SelectHeaderCell(props: SelectHeaderCellProps) {
   const { table, readonly } = props;
+  const checked = table.getIsAllRowsSelected()
+    ? true
+    : table.getIsSomeRowsSelected()
+      ? "indeterminate"
+      : false;
 
   return (
     <CheckboxTable
-      checked={table.getIsAllRowsSelected()}
+      checked={checked}
       onCheckedChange={(value) => table.toggleAllRowsSelected(!!value)}
       disabled={readonly}
-      className="w-full h-full rounded-none border-none"
+      className="pointer-events-none size-4"
     />
   );
 }
