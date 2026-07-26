@@ -1,4 +1,5 @@
 import { existsSync, type FSWatcher, watch } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { basename, extname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -111,6 +112,7 @@ const STUDIO_CSS_ENTRYPOINT = isProduction
   ? ""
   : resolve(PROJECT_ROOT, "ui/index.css");
 const DEMO_ROOT = isProduction ? "" : resolve(PROJECT_ROOT, "demo/ppg-dev");
+const FAVICON_PATH = isProduction ? "" : resolve(PROJECT_ROOT, "favicon.ico");
 const POSTCSS_CONFIG_PATH = isProduction
   ? ""
   : resolve(PROJECT_ROOT, "postcss.config.mjs");
@@ -367,15 +369,6 @@ async function handleRequest(request: Request): Promise<Response> {
     url.pathname.startsWith(`${STREAMS_PROXY_BASE_PATH}/`)
   ) {
     return await handleStreamsProxyRequest(request, url);
-  }
-
-  if (url.pathname === "/favicon.ico") {
-    return new Response(null, {
-      headers: {
-        "Cache-Control": CACHE_CONTROL_STATIC,
-      },
-      status: 204,
-    });
   }
 
   if (!isProduction && url.pathname === "/__reload") {
@@ -798,6 +791,7 @@ function getHtmlDocument(): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Studio + ppg demo${isProduction ? "" : " (direct tcp)"}</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="any" />
     <link rel="stylesheet" href="/app.css${bustSuffix}" />
   </head>
   <body style="margin: 0; min-height: 100vh;">
@@ -892,6 +886,12 @@ async function rebuildAssets(reason: string): Promise<void> {
     appScript = script;
     appStyles = styles;
     builtAssets = assets;
+    const favicon = await loadFaviconAsset();
+
+    if (favicon) {
+      builtAssets.set("/favicon.ico", favicon);
+    }
+
     assetError = null;
     assetVersion += 1;
 
@@ -976,12 +976,30 @@ async function buildAppStyles(): Promise<string> {
   return result.css;
 }
 
+async function loadFaviconAsset(): Promise<BuiltAsset | null> {
+  if (!FAVICON_PATH || !existsSync(FAVICON_PATH)) {
+    return null;
+  }
+
+  const bytes = await readFile(FAVICON_PATH);
+
+  return {
+    bytes: bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    ),
+    contentType: "image/x-icon",
+  };
+}
+
 function getContentTypeForPath(path: string): string {
   switch (extname(path)) {
     case ".css":
       return "text/css; charset=utf-8";
     case ".html":
       return "text/html; charset=utf-8";
+    case ".ico":
+      return "image/x-icon";
     case ".js":
       return "application/javascript; charset=utf-8";
     case ".json":
