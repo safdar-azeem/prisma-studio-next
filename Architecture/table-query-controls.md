@@ -104,11 +104,16 @@ Rules:
 - Changing row-search term MUST reset `pageIndex` to `0`.
 - Raw input typing state MUST remain local to the row-search control and synchronize to `searchParam` on debounce.
 - Row-search control visibility MUST follow adapter capabilities (`adapter.capabilities.fullTableSearch`).
-- Row-search UI is contextual:
-  - hidden by default behind a search icon button
-  - expands to an inline input on open and collapses on `Escape`
-  - collapses on blur only when input is empty
-- When staged rows or staged updates exist, the row-search control MUST stay closed and MUST block new search edits until the user saves or discards those staged edits.
+- Row-search UI MUST keep the search input persistently visible on desktop toolbars so users can type immediately without opening an icon first.
+- Desktop row-search chrome MUST include a leading search icon, a contextual placeholder (`Search in {table}...`), and a `⌘F` shortcut hint when the field is empty.
+- `Cmd/Ctrl+F` in table view MUST focus (and select) that same toolbar search input when full-table search is supported, unless a non-cell dialog is open.
+- Compact viewports MAY collapse the control to a search icon when space is genuinely limited (`max-width: 767px`). In that mode:
+  - the icon opens the inline input
+  - `Escape` or clear collapses again when the field is empty
+  - blur collapses only when the input is empty
+  - the `⌘F` hint MAY be omitted
+- On desktop, `Escape` / clear MUST clear the term but MUST leave the input visible.
+- When staged rows or staged updates exist, the row-search control MUST remain visible but MUST block new search edits until the user saves or discards those staged edits.
 - Command-palette row-search actions MUST reuse that same inline control:
   - selecting plain `Search rows` focuses the existing toolbar search input
   - selecting `Search rows: <query>` injects the payload into that input and applies the URL-backed search term
@@ -120,12 +125,18 @@ Rules:
 - Table-name search state MUST be stored in TanStack DB local UI state (`uiLocalStateCollection` via `useUiState`).
 - Introspection table names MUST be normalized into a local TanStack DB collection.
 - Navigation filtering MUST run through a TanStack DB live query (`useLiveQuery` with query `where` clauses), not ad-hoc array `.filter(...)` in the component.
-- Table-name search UI is contextual in the sidebar Tables header:
-  - search icon appears on hover/focus of the tables block
-  - input expands inline from the right on open and closes on `Escape`
-  - blur closes only when input is empty
+- Table-name search UI MUST keep a proper search input permanently visible directly below the `Utilities` section (not under the Tables heading and not hover-only).
+- Tables heading MUST show the current table count and keep the refresh action visible beside the heading.
+- The search field SHOULD include a leading search icon plus an optional `⌘K` shortcut hint (command palette entry point).
+- Sidebar sections MUST be ordered: schema selector, collapsible `Utilities`, table search, `Tables`, then collapsible `Streams` (when configured).
+- `Utilities` MUST default to collapsed and SHOULD auto-expand when the active view is a utility view.
+- `Streams` MUST default to collapsed, MUST NOT expose a sidebar stream-name search field, and SHOULD auto-expand when the active view is a stream.
+- Keyboard behavior for that always-visible table search field:
+  - focusing the input activates keyboard highlighting (`isOpen`)
+  - blur deactivates highlighting but MUST preserve a non-empty filter term
+  - `Escape` clears the term, blurs the field, and deactivates highlighting
   - `ArrowUp` / `ArrowDown` move through the filtered table results, and `Enter` navigates to the highlighted table
-- Selecting a table from that filtered sidebar list, whether by `Enter` or mouse click, MUST close the table-search UI and request focus for the active table grid so keyboard scrolling can continue immediately.
+- Selecting a table from that filtered sidebar list, whether by `Enter` or mouse click, MUST clear the table-search term and request focus for the active table grid so keyboard scrolling can continue immediately.
 - The command-palette `x more...` table action MUST reuse that same sidebar table-search state and input instead of introducing a second palette-local table-filter mode.
 
 ## Sorting Contract
@@ -247,4 +258,4 @@ At minimum verify:
 - row selection clearing on page/scope change
 - staged row and staged existing-row persistence behavior
 - navigation table-name filtering (including special characters)
-- contextual open/close behavior of table and row search inputs
+- persistently visible table-name and row-search inputs on desktop, including compact-viewport collapse rules for row search
