@@ -116,7 +116,7 @@ describe("ExpandableSearchControl", () => {
     });
 
     const searchInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Global search"]',
+      'input[aria-label="Search rows"]',
     );
     const validationMessage = container.querySelector(
       '[data-testid="search-validation-message"]',
@@ -195,6 +195,25 @@ describe("ExpandableSearchControl", () => {
     container.remove();
   });
 
+  it("shows a leading search icon and ⌘F hint when the desktop field is empty", () => {
+    const { container, root } = renderSearchControl({
+      searchInput: "",
+    });
+
+    expect(container.textContent).toContain("⌘F");
+    expect(
+      container.querySelector('[data-testid="search-close-button"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('input[aria-label="Search rows"]')?.className,
+    ).toContain("pl-8");
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
   it("renders a trailing close button and closes the expanded search when clicked", () => {
     const { container, root, rowSearch } = renderSearchControl({
       searchInput: "metric:",
@@ -204,7 +223,7 @@ describe("ExpandableSearchControl", () => {
       '[data-testid="search-close-button"]',
     );
 
-    expect(closeButton?.getAttribute("aria-label")).toBe("Close search");
+    expect(closeButton?.getAttribute("aria-label")).toBe("Clear search");
 
     act(() => {
       closeButton?.click();
@@ -225,7 +244,7 @@ describe("ExpandableSearchControl", () => {
 
     const { container, root } = renderSearchControl();
     const searchInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Global search"]',
+      'input[aria-label="Search rows"]',
     );
 
     act(() => {
@@ -262,7 +281,7 @@ describe("ExpandableSearchControl", () => {
   it("preserves the highlighted suggestion when the suggestion list rerenders with the same ids", () => {
     const harness = renderSearchControl();
     const searchInput = harness.container.querySelector<HTMLInputElement>(
-      'input[aria-label="Global search"]',
+      'input[aria-label="Search rows"]',
     );
 
     act(() => {
