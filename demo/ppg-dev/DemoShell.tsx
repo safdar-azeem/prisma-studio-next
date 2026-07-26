@@ -172,6 +172,7 @@ export function DemoApp(props: {
           hasDatabase={hasDatabase}
           llm={llm}
           streamsUrl={streamsUrl}
+          tableGrouping
         />
       </main>
     </div>
