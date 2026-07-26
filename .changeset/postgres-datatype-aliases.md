@@ -1,5 +1,5 @@
 ---
-"@prisma/studio-core": patch
+"prisma-studio-next": patch
 ---
 
 # Show common PostgreSQL type aliases
