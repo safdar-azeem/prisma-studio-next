@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createContext,
   type PropsWithChildren,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -36,6 +37,10 @@ import { CustomTheme, useTheme } from "../hooks/use-theme";
 import shortUUID from "../lib/short-uuid";
 import { NuqsHashAdapter } from "./NuqsHashAdapter";
 import { StudioEvent, StudioEventBase, StudioOperationEvent } from "./Studio";
+import {
+  observeStudioPendingChanges,
+  type StudioPendingChanges,
+} from "./studio-pending-changes";
 import { instrumentTanStackCollectionMutations } from "./tanstack-db-mutation-guard";
 
 declare const VERSION_INJECTED_AT_BUILD_TIME: string;
@@ -46,7 +51,7 @@ const SQL_EDITOR_STATE_ID = "studio-sql-editor-state";
 const SQL_EDITOR_STORAGE_KEY = "prisma-studio-sql-editor-state-v1";
 const UI_PERSISTENT_STATE_STORAGE_KEY = "prisma-studio-persistent-ui-state-v1";
 const DEFAULT_TABLE_PAGE_SIZE = 25;
-export const DEFAULT_NAVIGATION_WIDTH = 192;
+export const DEFAULT_NAVIGATION_WIDTH = 250;
 export const MIN_NAVIGATION_WIDTH = 192;
 export const MAX_NAVIGATION_WIDTH = 520;
 const SYSTEM_THEME_MEDIA_QUERY = "(prefers-color-scheme: dark)";
@@ -255,6 +260,14 @@ function normalizeStudioUiState(
 interface StudioContextValue {
   adapter: Adapter;
   hasDatabase: boolean;
+  /**
+   * Optional host-owned controls rendered in every Studio header.
+   *
+   * Studio treats this as opaque content. See `StudioProps.headerEndContent`.
+   */
+  headerEndContent?: ReactNode;
+  /** Whether the navigation table list is grouped by detected prefix. */
+  isTableGroupingEnabled: boolean;
   llm?: StudioLlm;
   queryInsights?: Adapter["queryInsights"];
   streamsUrl?: string;
@@ -301,9 +314,12 @@ const StudioContext = createContext<StudioContextValue | undefined>(undefined);
 export type StudioContextProviderProps = PropsWithChildren<{
   adapter: Adapter;
   hasDatabase?: boolean;
+  headerEndContent?: ReactNode;
   llm?: StudioLlm;
   onEvent?: (event: StudioEvent) => void;
+  onPendingChangesChange?: (pendingChanges: StudioPendingChanges) => void;
   streamsUrl?: string;
+  tableGrouping?: boolean;
   theme?: CustomTheme | string;
 }>;
 
@@ -313,8 +329,11 @@ export function StudioContextProvider(props: StudioContextProviderProps) {
     onEvent: emitEvent,
     adapter,
     hasDatabase = true,
+    headerEndContent,
     llm,
+    onPendingChangesChange,
     streamsUrl,
+    tableGrouping = false,
     theme,
   } = props;
 
@@ -542,6 +561,28 @@ export function StudioContextProvider(props: StudioContextProviderProps) {
 
     studioUiCollection.insert(getDefaultStudioUiState());
   }, [studioUiCollection]);
+
+  // Report unsaved staged edits to the host, so an embedder that owns
+  // navigation or connection selection can prompt before work is lost. The
+  // subscription is skipped entirely when no host is listening.
+  const pendingChangesListenerRef = useRef(onPendingChangesChange);
+  pendingChangesListenerRef.current = onPendingChangesChange;
+
+  useEffect(() => {
+    if (!onPendingChangesChange) {
+      return;
+    }
+
+    return observeStudioPendingChanges({
+      collection: tableUiStateCollection,
+      onChange: (pendingChanges) => {
+        pendingChangesListenerRef.current?.(pendingChanges);
+      },
+    });
+    // Only the presence of a listener matters; the ref keeps the latest one
+    // without resubscribing on every host render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(onPendingChangesChange), tableUiStateCollection]);
 
   useEffect(() => {
     const previousDatabaseConfig = previousDatabaseConfigRef.current;
@@ -856,6 +897,8 @@ export function StudioContextProvider(props: StudioContextProviderProps) {
         value={{
           adapter,
           hasDatabase,
+          headerEndContent,
+          isTableGroupingEnabled: tableGrouping,
           llm,
           queryInsights,
           streamsUrl,
