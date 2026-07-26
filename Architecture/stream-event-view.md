@@ -135,13 +135,13 @@ The stream view MUST treat that latest metadata count separately from `visibleEv
 - the follow-mode selector SHOULD expose concise hover help text so the behavioral difference between `paused`, `live`, and `tail` stays discoverable without adding permanent header copy
 - the latest event count plus logical payload-byte total MUST render together in a fixed footer summary box, labeled clearly so byte totals stay distinct from the event count
 - the active stream page MUST derive `epoch`, `nextOffset`, and the rest of the active stream summary from `useStreamDetails`, not by polling the full `/v1/streams` list in parallel
-- when `useStreamDetails` exposes `schema.search`, the header MUST render the same expandable search control used by the table view instead of introducing a stream-only search input
+- when `useStreamDetails` exposes `schema.search`, the header MUST render the same search control used by the table view instead of introducing a stream-only search input
 - when `useStreamDetails` exposes `schema.routingKey`, the header MUST render a routing-key selector beside search even if the stream does not advertise `schema.search`
 - when a routing key is selected, that header selector SHOULD expand from its icon-only trigger and show the selected key inline so the active filter remains visible even while the popover is closed
 - when a routing key is selected, the clear action SHOULD live in that same closed trigger as a hover-only affordance instead of duplicating the selected-key state in a second row inside the popover
 - when the active stream is `prisma-wal`, the resolved profile is `state-protocol`, and the visible search term exactly matches Studio's WAL table-history deep-link forms, the page SHOULD render a compact banner directly under the header controls describing that table or row scope
-- that shared stream search control MUST live in the left header control cluster beside the aggregation toggle and expand to fill the remaining header width instead of consuming a fixed narrow slot on the right
-- when the shared stream search control is open, it MUST expose a trailing close button inside the field so the expanded state can be dismissed without reaching back to the original icon trigger
+- that shared stream search control MUST live in the left header control cluster beside the aggregation toggle and stay visibly available across the remaining header width on desktop instead of consuming a fixed narrow icon-only slot
+- the shared stream search control MUST expose a trailing clear control inside the field; compact viewports MAY collapse to an icon when empty, while desktop MUST keep the input persistently visible
 - stream search state MUST be URL-backed through the shared `search` param so search deep links work the same way for tables and searchable streams
 - routing-key selection MUST keep its own URL-backed `streamRoutingKey` state instead of rewriting the shared `search` param; clearing that selector MUST remove the routing-key filter without disturbing the visible search text
 - applying a standalone routing-key selection on a non-search stream MUST restart keyed browsing from the beginning of the stream instead of preserving the previously revealed near-head window
