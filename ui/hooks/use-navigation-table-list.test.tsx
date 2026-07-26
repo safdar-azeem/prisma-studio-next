@@ -24,6 +24,18 @@ function createNavigationTableNamesCollection() {
           table: "organizations",
         },
         {
+          id: "public.billing_accounts",
+          qualifiedName: "public.billing_accounts",
+          schema: "public",
+          table: "billing_accounts",
+        },
+        {
+          id: "public.billing_invoices",
+          qualifiedName: "public.billing_invoices",
+          schema: "public",
+          table: "billing_invoices",
+        },
+        {
           id: "public.feature_flags",
           qualifiedName: "public.feature_flags",
           schema: "public",
@@ -40,6 +52,12 @@ function createNavigationTableNamesCollection() {
           qualifiedName: "public.team_members",
           schema: "public",
           table: "team_members",
+        },
+        {
+          id: "test_app.shipping_shipments",
+          qualifiedName: "test_app.shipping_shipments",
+          schema: "test_app",
+          table: "shipping_shipments",
         },
         {
           id: "audit.events",
@@ -110,6 +128,8 @@ describe("useNavigationTableList", () => {
     await flush();
 
     expect(latestState?.tables.map((table) => table.table)).toEqual([
+      "billing_accounts",
+      "billing_invoices",
       "feature_flags",
       "incidents",
       "organizations",
@@ -159,6 +179,8 @@ describe("useNavigationTableList", () => {
     await flush();
 
     expect(latestState?.tables.map((table) => table.table)).toEqual([
+      "billing_accounts",
+      "billing_invoices",
       "incidents",
       "organizations",
     ]);
@@ -171,6 +193,7 @@ describe("useNavigationTableList", () => {
     await flush();
 
     expect(latestState?.tables.map((table) => table.table)).toEqual([
+      "billing_invoices",
       "incidents",
     ]);
 
@@ -182,8 +205,22 @@ describe("useNavigationTableList", () => {
     await flush();
 
     expect(latestState?.tables.map((table) => table.table)).toEqual([
+      "billing_accounts",
+      "billing_invoices",
       "feature_flags",
       "team_members",
+    ]);
+
+    searchTerm = "billing";
+    act(() => {
+      root.render(<Harness />);
+    });
+
+    await flush();
+
+    expect(latestState?.tables.map((table) => table.table)).toEqual([
+      "billing_accounts",
+      "billing_invoices",
     ]);
 
     searchTerm = "team_members";
@@ -196,6 +233,39 @@ describe("useNavigationTableList", () => {
     expect(latestState?.tables.map((table) => table.table)).toEqual([
       "team_members",
     ]);
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("keeps search schema-scoped for test_app shipping tables", async () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    let latestState: ReturnType<typeof useNavigationTableList> | undefined;
+
+    function Harness() {
+      latestState = useNavigationTableList({
+        schema: "test_app",
+        searchTerm: "ship",
+      });
+
+      return null;
+    }
+
+    act(() => {
+      root.render(<Harness />);
+    });
+
+    await flush();
+
+    expect(latestState?.tables.map((table) => table.table)).toEqual([
+      "shipping_shipments",
+    ]);
+    expect(latestState?.isSearchActive).toBe(true);
 
     act(() => {
       root.unmount();
