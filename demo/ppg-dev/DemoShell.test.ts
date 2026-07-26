@@ -85,6 +85,7 @@ describe("DemoApp", () => {
     expect(studioMock.mock.calls.at(-1)?.[0]).toEqual(
       expect.objectContaining({
         streamsUrl: "/api/streams",
+        tableGrouping: true,
       }),
     );
 
