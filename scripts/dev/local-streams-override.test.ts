@@ -312,7 +312,7 @@ describe("patchStudioPackage", () => {
         devDependencies: {
           "@prisma/dev": "0.24.1",
         },
-        name: "@prisma/studio-core",
+        name: "prisma-studio-next",
       },
       {
         env: {
