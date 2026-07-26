@@ -1,5 +1,5 @@
 ---
-"@prisma/studio-core": patch
+"prisma-studio-next": patch
 ---
 
 # Fix SQLite date-like column edits producing NaN
