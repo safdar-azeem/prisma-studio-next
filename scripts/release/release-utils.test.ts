@@ -7,7 +7,7 @@ import {
   extractSemver,
 } from "./release-utils.mjs";
 
-const changelog = `# @prisma/studio-core
+const changelog = `# prisma-studio-next
 
 ## Upcoming
 
