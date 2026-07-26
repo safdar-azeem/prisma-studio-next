@@ -1,5 +1,14 @@
 import { Slot } from "@radix-ui/react-slot";
-import { RefreshCw, Search, Table2, Waves } from "lucide-react";
+import {
+  ChevronRight,
+  Database,
+  GitBranch,
+  Network,
+  RefreshCw,
+  Search,
+  SquareTerminal,
+  Table2,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import PrismaLogo from "../../assets/prisma.svg";
@@ -16,6 +25,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { useIntrospection } from "../hooks/use-introspection";
 import { useHasMigrationHistory } from "../hooks/use-migrations";
 import { useNavigation } from "../hooks/use-navigation";
+import { useNavigationTableGroups } from "../hooks/use-navigation-table-groups";
 import { useNavigationTableList } from "../hooks/use-navigation-table-list";
 import { useStreams } from "../hooks/use-streams";
 import { useUiState } from "../hooks/use-ui-state";
@@ -27,12 +37,13 @@ import {
 } from "./context";
 import { IntrospectionStatusNotice } from "./IntrospectionStatusNotice";
 import {
-  STREAM_SEARCH_UI_STATE_KEY,
-  type StreamSearchUiState,
+  type NavigationSectionUiState,
+  STREAMS_SECTION_UI_STATE_KEY,
   TABLE_GRID_FOCUS_REQUEST_UI_STATE_KEY,
   TABLE_SEARCH_UI_STATE_KEY,
   type TableGridFocusRequestUiState,
   type TableSearchUiState,
+  UTILITIES_SECTION_UI_STATE_KEY,
 } from "./navigation-ui-state";
 
 type NavigationProps = {
@@ -50,18 +61,26 @@ export function Navigation({ className }: NavigationProps) {
     setNavigationWidth,
   } = useStudio();
   const { isFetching, activeTable } = metadata;
-  const { errorState, hasResolvedIntrospection, isRefetching, refetch } =
-    useIntrospection();
+  const {
+    data: introspection,
+    errorState,
+    hasResolvedIntrospection,
+    isRefetching,
+    refetch,
+  } = useIntrospection();
   const hasMigrationHistory = useHasMigrationHistory();
   const [tableSearchUiState, setTableSearchUiState] =
     useUiState<TableSearchUiState>(TABLE_SEARCH_UI_STATE_KEY, {
       isOpen: false,
       term: "",
     });
-  const [streamSearchUiState, setStreamSearchUiState] =
-    useUiState<StreamSearchUiState>(STREAM_SEARCH_UI_STATE_KEY, {
-      isOpen: false,
-      term: "",
+  const [utilitiesSectionUiState, setUtilitiesSectionUiState] =
+    useUiState<NavigationSectionUiState>(UTILITIES_SECTION_UI_STATE_KEY, {
+      isExpanded: false,
+    });
+  const [streamsSectionUiState, setStreamsSectionUiState] =
+    useUiState<NavigationSectionUiState>(STREAMS_SECTION_UI_STATE_KEY, {
+      isExpanded: false,
     });
   const [, setTableGridFocusRequest] = useUiState<TableGridFocusRequestUiState>(
     TABLE_GRID_FOCUS_REQUEST_UI_STATE_KEY,
@@ -71,13 +90,11 @@ export function Navigation({ className }: NavigationProps) {
     },
   );
   const [highlightedTableIndex, setHighlightedTableIndex] = useState(-1);
-  const [highlightedStreamIndex, setHighlightedStreamIndex] = useState(-1);
   const [draftNavigationWidth, setDraftNavigationWidth] = useState<
     number | null
   >(null);
   const [isNavigationResizing, setIsNavigationResizing] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const streamSearchInputRef = useRef<HTMLInputElement | null>(null);
   const navigationResizeStateRef = useRef<{
     lastClientX: number;
     startWidth: number;
@@ -87,6 +104,12 @@ export function Navigation({ className }: NavigationProps) {
     schema: schemaParam,
     searchTerm: tableSearchUiState.term,
   });
+  const schemaTableCount = useMemo(() => {
+    const schemaTables =
+      introspection.schemas[schemaParam ?? ""]?.tables ?? {};
+
+    return Object.keys(schemaTables).length;
+  }, [introspection.schemas, schemaParam]);
   const tableListKey = useMemo(
     () => tables.map((table) => table.id).join("|"),
     [tables],
@@ -94,6 +117,11 @@ export function Navigation({ className }: NavigationProps) {
   const activeTableId = activeTable
     ? `${activeTable.schema}.${activeTable.name}`
     : null;
+  const tableGroups = useNavigationTableGroups({
+    tables,
+    isSearchActive: tableSearchActive,
+    activeTableId,
+  });
   const isInitialIntrospectionLoad = isFetching && !hasResolvedIntrospection;
   const hasStartupIntrospectionFailure =
     errorState != null && !hasResolvedIntrospection;
@@ -108,20 +136,6 @@ export function Navigation({ className }: NavigationProps) {
     refetch: refetchStreams,
     streams,
   } = useStreams();
-  const filteredStreams = useMemo(() => {
-    const term = streamSearchUiState.term.trim().toLowerCase();
-
-    if (term.length === 0) {
-      return streams;
-    }
-
-    return streams.filter((stream) => stream.name.toLowerCase().includes(term));
-  }, [streamSearchUiState.term, streams]);
-  const streamListKey = useMemo(
-    () => filteredStreams.map((stream) => stream.name).join("|"),
-    [filteredStreams],
-  );
-  const isStreamSearchActive = streamSearchUiState.term.trim().length > 0;
 
   const clampNavigationWidth = useCallback((width: number) => {
     const viewportMaxWidth =
@@ -148,15 +162,6 @@ export function Navigation({ className }: NavigationProps) {
   }, [tableSearchUiState.isOpen]);
 
   useEffect(() => {
-    if (!streamSearchUiState.isOpen) {
-      return;
-    }
-
-    streamSearchInputRef.current?.focus();
-    streamSearchInputRef.current?.select();
-  }, [streamSearchUiState.isOpen]);
-
-  useEffect(() => {
     if (!tableSearchUiState.isOpen) {
       setHighlightedTableIndex(-1);
       return;
@@ -180,22 +185,31 @@ export function Navigation({ className }: NavigationProps) {
   ]);
 
   useEffect(() => {
-    if (!streamSearchUiState.isOpen) {
-      setHighlightedStreamIndex(-1);
+    const isUtilityView =
+      viewParam === "schema" ||
+      viewParam === "queries" ||
+      viewParam === "console" ||
+      viewParam === "sql" ||
+      viewParam === "migrations";
+
+    if (!isUtilityView) {
       return;
     }
 
-    const streamNames =
-      streamListKey.length > 0 ? streamListKey.split("|") : [];
-    const activeIndex =
-      viewParam === "stream" && streamParam
-        ? streamNames.indexOf(streamParam)
-        : -1;
-
-    setHighlightedStreamIndex(
-      activeIndex >= 0 ? activeIndex : streamNames.length > 0 ? 0 : -1,
+    setUtilitiesSectionUiState((previous) =>
+      previous.isExpanded ? previous : { isExpanded: true },
     );
-  }, [streamListKey, streamParam, streamSearchUiState.isOpen, viewParam]);
+  }, [setUtilitiesSectionUiState, viewParam]);
+
+  useEffect(() => {
+    if (viewParam !== "stream") {
+      return;
+    }
+
+    setStreamsSectionUiState((previous) =>
+      previous.isExpanded ? previous : { isExpanded: true },
+    );
+  }, [setStreamsSectionUiState, viewParam]);
 
   useEffect(() => {
     if (
@@ -232,7 +246,7 @@ export function Navigation({ className }: NavigationProps) {
       );
     };
 
-    const handlePointerUp = (event: PointerEvent) => {
+    const handlePointerUp = () => {
       const resizeState = navigationResizeStateRef.current;
 
       if (!resizeState) {
@@ -240,7 +254,7 @@ export function Navigation({ className }: NavigationProps) {
       }
 
       const nextWidth = clampNavigationWidth(
-        resizeState.startWidth + (event.clientX - resizeState.startX),
+        resizeState.startWidth + (resizeState.lastClientX - resizeState.startX),
       );
 
       navigationResizeStateRef.current = null;
@@ -269,6 +283,13 @@ export function Navigation({ className }: NavigationProps) {
     }));
   }
 
+  function deactivateTableSearch() {
+    setTableSearchUiState((previous) => ({
+      ...previous,
+      isOpen: false,
+    }));
+  }
+
   function closeTableSearch() {
     searchInputRef.current?.blur();
     setTableSearchUiState({
@@ -280,28 +301,7 @@ export function Navigation({ className }: NavigationProps) {
   function setTableSearchTerm(term: string) {
     setTableSearchUiState((previous) => ({
       ...previous,
-      term,
-    }));
-  }
-
-  function openStreamSearch() {
-    setStreamSearchUiState((previous) => ({
-      ...previous,
       isOpen: true,
-    }));
-  }
-
-  function closeStreamSearch() {
-    streamSearchInputRef.current?.blur();
-    setStreamSearchUiState({
-      isOpen: false,
-      term: "",
-    });
-  }
-
-  function setStreamSearchTerm(term: string) {
-    setStreamSearchUiState((previous) => ({
-      ...previous,
       term,
     }));
   }
@@ -335,7 +335,6 @@ export function Navigation({ className }: NavigationProps) {
   }
 
   function selectStream(name: string) {
-    closeStreamSearch();
     navigateToStream(name);
   }
 
@@ -388,55 +387,6 @@ export function Navigation({ className }: NavigationProps) {
         schema: selectedTable.schema,
         table: selectedTable.table,
       });
-    }
-  }
-
-  function handleStreamSearchKeyDown(
-    event: React.KeyboardEvent<HTMLInputElement>,
-  ) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeStreamSearch();
-      return;
-    }
-
-    if (filteredStreams.length === 0) {
-      return;
-    }
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setHighlightedStreamIndex((current) => {
-        if (current < 0) {
-          return 0;
-        }
-
-        return Math.min(current + 1, filteredStreams.length - 1);
-      });
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setHighlightedStreamIndex((current) => {
-        if (current < 0) {
-          return filteredStreams.length - 1;
-        }
-
-        return Math.max(current - 1, 0);
-      });
-      return;
-    }
-
-    if (event.key === "Enter" && highlightedStreamIndex >= 0) {
-      event.preventDefault();
-      const selectedStream = filteredStreams[highlightedStreamIndex];
-
-      if (!selectedStream) {
-        return;
-      }
-
-      selectStream(selectedStream.name);
     }
   }
 
@@ -493,11 +443,80 @@ export function Navigation({ className }: NavigationProps) {
   );
 
   const sideBarClasses = cn(
-    "relative flex shrink-0 flex-col overflow-y-auto min-h-full h-0 text-card-foreground shadow-xs rounded-lg",
+    "relative flex border-r border-border shrink-0 flex-col overflow-y-auto min-h-full h-0 text-card-foreground shadow-xs rounded-none",
     className,
   );
   const navigationItemClasses =
     "py-1 font-mono text-xs text-foreground/60 hover:text-foreground transition-all cursor-pointer data-[active=true]:bg-accent data-[active=true]:foreground data-[active=true]:text-foreground";
+
+  /**
+   * One table row. Shared by the flat and grouped renderers so the two paths
+   * can never drift in behaviour or styling.
+   *
+   * `index` addresses the row in the flat search list; grouped rendering only
+   * happens when search is closed, so it passes -1 and highlighting is inert.
+   */
+  const renderTableItem = (
+    table: (typeof tables)[number],
+    index: number,
+  ) => {
+    const isHighlighted =
+      tableSearchUiState.isOpen && index === highlightedTableIndex;
+    const isCurrentTable =
+      activeTable?.schema === table.schema &&
+      activeTable?.name === table.table &&
+      viewParam === "table";
+
+    return (
+      <Navigation.Item
+        key={table.id}
+        asChild
+        data-search-highlighted={isHighlighted ? "true" : "false"}
+        isActive={tableSearchUiState.isOpen ? isHighlighted : isCurrentTable}
+        className={navigationItemClasses}
+        onMouseEnter={() => {
+          if (!tableSearchUiState.isOpen) {
+            return;
+          }
+
+          setHighlightedTableIndex(index);
+        }}
+      >
+        <a
+          href={createUrl({
+            tableParam: table.table,
+            schemaParam: table.schema,
+            viewParam: "table",
+          })}
+          className="flex w-full min-w-0 items-center gap-2"
+          onClick={(event) => {
+            if (
+              event.button !== 0 ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey
+            ) {
+              return;
+            }
+
+            event.preventDefault();
+            selectTable({
+              schema: table.schema,
+              table: table.table,
+            });
+          }}
+        >
+          <Table2
+            aria-hidden="true"
+            size={14}
+            className="shrink-0 text-muted-foreground/60"
+          />
+          <span className="min-w-0 truncate">{table.table}</span>
+        </a>
+      </Navigation.Item>
+    );
+  };
 
   return (
     <div
@@ -507,27 +526,181 @@ export function Navigation({ className }: NavigationProps) {
     >
       <div className="flex items-center gap-2 pt-4 pb-0.5 px-4">
         <img src={prismaLogoSrc} alt="Prisma Logo" className="h-6 w-auto" />
-        <span className="text-lg font-medium font-sans">Prisma Studio</span>
+        <span className="text-lg font-medium font-sans">Prisma Studio Next</span>
       </div>
 
       {hasDatabase ? (
         <>
           <Navigation.SchemaSelector />
 
-          <Navigation.Block label="Studio">
+          <div
+            className="border-t border-border/60 pt-3 mb-0.5 px-3 "
+            data-search-open={tableSearchUiState.isOpen ? "true" : "false"}
+            data-testid="navigation-table-search"
+          >
+            <div
+              className="relative"
+              data-testid="navigation-search-input-wrapper-tables"
+            >
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                aria-label="Search tables"
+                className="h-7 w-full min-w-0 bg-background py-0 pr-10 pl-7 text-xs shadow-none"
+                onBlur={deactivateTableSearch}
+                onChange={(event) => {
+                  setTableSearchTerm(event.currentTarget.value);
+                }}
+                onFocus={openTableSearch}
+                onKeyDown={handleTableSearchKeyDown}
+                placeholder="Search tables"
+                ref={searchInputRef}
+                value={tableSearchUiState.term}
+              />
+              <kbd className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 rounded border border-border bg-muted px-1 py-0.5 font-sans text-[9px] leading-none font-medium text-muted-foreground">
+                ⌘K
+              </kbd>
+            </div>
+          </div>
+
+          <Navigation.Section
+            itemCount={schemaTableCount}
+            onRefresh={() => void refetch()}
+            refreshAriaLabel="Refresh tables"
+            sectionKey="tables"
+            title="Tables"
+          >
+            <div
+          
+              data-search-open={tableSearchUiState.isOpen ? "true" : "false"}
+              data-testid="navigation-search-block-tables"
+            >
+              {hasStartupIntrospectionFailure ? (
+                <IntrospectionStatusNotice
+                  className="mx-2 mb-2"
+                  compact
+                  description="Retry to reload schema and table metadata."
+                  isRetrying={isRefetching}
+                  message={errorState.message}
+                  onRetry={() => void refetch()}
+                  queryPreview={errorState.queryPreview}
+                  source={errorState.adapterSource}
+                  title="Schema metadata unavailable"
+                />
+              ) : (
+                <>
+                  {hasRecoverableIntrospectionWarning && (
+                    <IntrospectionStatusNotice
+                      className="mx-2 mb-2"
+                      compact
+                      description="Studio is showing the last successful schema snapshot."
+                      isRetrying={isRefetching}
+                      message={errorState.message}
+                      onRetry={() => void refetch()}
+                      queryPreview={errorState.queryPreview}
+                      source={errorState.adapterSource}
+                      title="Schema refresh failed"
+                      variant="warning"
+                    />
+                  )}
+                  {isInitialIntrospectionLoad ? (
+                    Array(4)
+                      .fill(null)
+                      .map((_, index) => (
+                        <Navigation.Item key={index} wrapChildrenInSpan={false}>
+                          <Skeleton className="h-3 w-full" />
+                        </Navigation.Item>
+                      ))
+                  ) : tables.length > 0 ? (
+                    tableGroups.isGrouped ? (
+                      tableGroups.groups.map((group) => {
+                        const isGroupExpanded = tableGroups.isExpanded(
+                          group.id,
+                        );
+
+                        return (
+                          <div key={group.id}>
+                            <Navigation.Item
+                              aria-controls={`${group.id}-items`}
+                              aria-expanded={isGroupExpanded}
+                              className="w-full cursor-pointer py-1 font-mono text-[13.5px] text-foreground/70 transition-colors hover:text-foreground"
+                              onClick={() => tableGroups.toggleGroup(group.id)}
+                              wrapChildrenInSpan={false}
+                            >
+                              <ChevronRight
+                                aria-hidden="true"
+                                className={cn(
+                                  "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
+                                  isGroupExpanded && "rotate-90",
+                                )}
+                              />
+                              <span className="truncate">{group.label}</span>
+                              <span className="ml-auto shrink-0 tabular-nums opacity-50">
+                                {group.items.length}
+                              </span>
+                            </Navigation.Item>
+
+                            {isGroupExpanded ? (
+                              <div className="pl-3" id={`${group.id}-items`}>
+                                {group.items.map((table) =>
+                                  renderTableItem(table, -1),
+                                )}
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      tables.map((table, index) =>
+                        renderTableItem(table, index),
+                      )
+                    )
+                  ) : (
+                    <Navigation.Item>
+                      {tableSearchActive
+                        ? "No matching tables"
+                        : "No tables found"}
+                    </Navigation.Item>
+                  )}
+                </>
+              )}
+            </div>
+          </Navigation.Section>
+        </>
+      ) : null}
+
+
+
+          <Navigation.CollapsibleSection
+            isExpanded={utilitiesSectionUiState.isExpanded}
+            onToggle={() => {
+              setUtilitiesSectionUiState((previous) => ({
+                isExpanded: !previous.isExpanded,
+              }));
+            }}
+            sectionKey="utilities"
+            title="Utilities"
+          >
             <Navigation.Item
               asChild
               isActive={viewParam === "schema"}
               className={navigationItemClasses}
+              wrapChildrenInSpan={false}
             >
               <a
                 href={createUrl({
                   schemaParam,
                   viewParam: "schema",
                 })}
-                className="w-full"
+                className="flex w-full items-center gap-2"
               >
-                Visualizer
+                <Network
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 opacity-70"
+                />
+                <span className="truncate">Visualizer</span>
               </a>
             </Navigation.Item>
             {hasQueryInsights && (
@@ -551,30 +724,40 @@ export function Navigation({ className }: NavigationProps) {
               asChild
               isActive={viewParam === "console"}
               className={navigationItemClasses}
+              wrapChildrenInSpan={false}
             >
               <a
                 href={createUrl({
                   schemaParam,
                   viewParam: "console",
                 })}
-                className="w-full"
+                className="flex w-full items-center gap-2"
               >
-                Console
+                <SquareTerminal
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 opacity-70"
+                />
+                <span className="truncate">Console</span>
               </a>
             </Navigation.Item>
             <Navigation.Item
               asChild
               isActive={viewParam === "sql"}
               className={navigationItemClasses}
+              wrapChildrenInSpan={false}
             >
               <a
                 href={createUrl({
                   schemaParam,
                   viewParam: "sql",
                 })}
-                className="w-full"
+                className="flex w-full items-center gap-2"
               >
-                SQL
+                <Database
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 opacity-70"
+                />
+                <span className="truncate">SQL</span>
               </a>
             </Navigation.Item>
             {hasMigrationHistory && (
@@ -582,163 +765,42 @@ export function Navigation({ className }: NavigationProps) {
                 asChild
                 isActive={viewParam === "migrations"}
                 className={navigationItemClasses}
+                wrapChildrenInSpan={false}
               >
                 <a
                   href={createUrl({
                     schemaParam,
                     viewParam: "migrations",
                   })}
-                  className="w-full"
+                  className="flex w-full items-center gap-2"
                   data-testid="navigation-migrations-item"
                 >
-                  Migrations
+                  <GitBranch
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 opacity-70"
+                  />
+                  <span className="truncate">Migrations</span>
                 </a>
               </Navigation.Item>
             )}
-          </Navigation.Block>
+          </Navigation.CollapsibleSection>
 
-          <Navigation.SearchableBlock
-            blockKey="tables"
-            icon={Table2}
-            isSearchOpen={tableSearchUiState.isOpen}
-            onOpenSearch={openTableSearch}
-            onCloseSearch={closeTableSearch}
-            onRefresh={() => void refetch()}
-            onSearchKeyDown={handleTableSearchKeyDown}
-            refreshAriaLabel="Refresh tables"
-            searchAriaLabel="Search tables"
-            searchPlaceholder="Search tables..."
-            searchInputRef={searchInputRef}
-            searchTerm={tableSearchUiState.term}
-            setSearchTerm={setTableSearchTerm}
-            title="Tables"
-          >
-            {hasStartupIntrospectionFailure ? (
-              <IntrospectionStatusNotice
-                className="mx-2 mb-2"
-                compact
-                description="Retry to reload schema and table metadata."
-                isRetrying={isRefetching}
-                message={errorState.message}
-                onRetry={() => void refetch()}
-                queryPreview={errorState.queryPreview}
-                source={errorState.adapterSource}
-                title="Schema metadata unavailable"
-              />
-            ) : (
-              <>
-                {hasRecoverableIntrospectionWarning && (
-                  <IntrospectionStatusNotice
-                    className="mx-2 mb-2"
-                    compact
-                    description="Studio is showing the last successful schema snapshot."
-                    isRetrying={isRefetching}
-                    message={errorState.message}
-                    onRetry={() => void refetch()}
-                    queryPreview={errorState.queryPreview}
-                    source={errorState.adapterSource}
-                    title="Schema refresh failed"
-                    variant="warning"
-                  />
-                )}
-                {isInitialIntrospectionLoad ? (
-                  Array(4)
-                    .fill(null)
-                    .map((_, index) => (
-                      <Navigation.Item key={index} wrapChildrenInSpan={false}>
-                        <Skeleton className="h-3 w-full" />
-                      </Navigation.Item>
-                    ))
-                ) : tables.length > 0 ? (
-                  tables.map((table, index) => {
-                    const isHighlighted =
-                      tableSearchUiState.isOpen &&
-                      index === highlightedTableIndex;
-                    const isCurrentTable =
-                      activeTable?.schema === table.schema &&
-                      activeTable?.name === table.table &&
-                      viewParam === "table";
-
-                    return (
-                      <Navigation.Item
-                        key={table.id}
-                        asChild
-                        data-search-highlighted={
-                          isHighlighted ? "true" : "false"
-                        }
-                        isActive={
-                          tableSearchUiState.isOpen
-                            ? isHighlighted
-                            : isCurrentTable
-                        }
-                        className={navigationItemClasses}
-                        onMouseEnter={() => {
-                          if (!tableSearchUiState.isOpen) {
-                            return;
-                          }
-
-                          setHighlightedTableIndex(index);
-                        }}
-                      >
-                        <a
-                          href={createUrl({
-                            tableParam: table.table,
-                            schemaParam: table.schema,
-                            viewParam: "table",
-                          })}
-                          className="w-full"
-                          onClick={(event) => {
-                            if (
-                              event.button !== 0 ||
-                              event.altKey ||
-                              event.ctrlKey ||
-                              event.metaKey ||
-                              event.shiftKey
-                            ) {
-                              return;
-                            }
-
-                            event.preventDefault();
-                            selectTable({
-                              schema: table.schema,
-                              table: table.table,
-                            });
-                          }}
-                        >
-                          {table.table}
-                        </a>
-                      </Navigation.Item>
-                    );
-                  })
-                ) : (
-                  <Navigation.Item>
-                    {tableSearchActive
-                      ? "No matching tables"
-                      : "No tables found"}
-                  </Navigation.Item>
-                )}
-              </>
-            )}
-          </Navigation.SearchableBlock>
-        </>
-      ) : null}
 
       {hasStreamsServer && (
-        <Navigation.SearchableBlock
-          blockKey="streams"
-          icon={Waves}
-          isSearchOpen={streamSearchUiState.isOpen}
-          onCloseSearch={closeStreamSearch}
-          onOpenSearch={openStreamSearch}
+        <Navigation.CollapsibleSection
+        
+          itemCount={streams.length}
+          isExpanded={streamsSectionUiState.isExpanded}
           onRefresh={() => void refetchStreams()}
-          onSearchKeyDown={handleStreamSearchKeyDown}
+          onToggle={() => {
+            setStreamsSectionUiState((previous) => ({
+              isExpanded: !previous.isExpanded,
+            }));
+          }}
           refreshAriaLabel="Refresh streams"
-          searchAriaLabel="Search streams"
-          searchInputRef={streamSearchInputRef}
-          searchPlaceholder="Search streams..."
-          searchTerm={streamSearchUiState.term}
-          setSearchTerm={setStreamSearchTerm}
+          sectionKey="streams"
           title="Streams"
+          
         >
           {isStreamsLoading ? (
             Array(2)
@@ -750,29 +812,15 @@ export function Navigation({ className }: NavigationProps) {
               ))
           ) : hasStreamsError ? (
             <Navigation.Item>Streams unavailable</Navigation.Item>
-          ) : filteredStreams.length > 0 ? (
-            filteredStreams.map((stream, index) => (
+          ) : streams.length > 0 ? (
+            streams.map((stream) => (
               <Navigation.Item
                 key={stream.name}
                 asChild
                 className={navigationItemClasses}
-                data-search-highlighted={
-                  streamSearchUiState.isOpen && index === highlightedStreamIndex
-                    ? "true"
-                    : "false"
-                }
                 isActive={
-                  streamSearchUiState.isOpen
-                    ? index === highlightedStreamIndex
-                    : viewParam === "stream" && streamParam === stream.name
+                  viewParam === "stream" && streamParam === stream.name
                 }
-                onMouseEnter={() => {
-                  if (!streamSearchUiState.isOpen) {
-                    return;
-                  }
-
-                  setHighlightedStreamIndex(index);
-                }}
                 wrapChildrenInSpan={false}
               >
                 <a
@@ -801,13 +849,9 @@ export function Navigation({ className }: NavigationProps) {
               </Navigation.Item>
             ))
           ) : (
-            <Navigation.Item>
-              {isStreamSearchActive
-                ? "No matching streams"
-                : "No streams found"}
-            </Navigation.Item>
+            <Navigation.Item>No streams found</Navigation.Item>
           )}
-        </Navigation.SearchableBlock>
+        </Navigation.CollapsibleSection>
       )}
 
       <button
@@ -825,145 +869,127 @@ export function Navigation({ className }: NavigationProps) {
   );
 }
 
-const Block = ({
-  className,
-  label,
+const Section = ({
   children,
-  icon: Icon = Table2,
+  className,
+  itemCount,
+  onRefresh,
+  refreshAriaLabel,
+  sectionKey,
+  title,
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & {
-  icon?: React.ComponentType<{
-    className?: string;
-    size?: number;
-  }>;
-  label: string;
+  itemCount?: number;
+  onRefresh?: () => void;
+  refreshAriaLabel?: string;
+  sectionKey: "tables";
+  title: string;
 }) => {
   return (
-    <div className={className} {...props}>
-      <div className="flex items-center gap-1 pt-4 pb-2 px-4 sticky top-0  backdrop-blur-sm">
-        <Icon size={16} className="text-muted-foreground/60" />
-        <h2 className="text-sm font-medium">{label}</h2>
+    <div
+      className={cn("relative", className)}
+      data-testid={`navigation-section-${sectionKey}`}
+      {...props}
+    >
+      <div className="sticky top-0 z-10 flex min-h-6 items-center gap-1  bg-background/95 px-4 pt-3 pb-2 backdrop-blur-sm">
+        <Table2 size={16} className="shrink-0 text-muted-foreground/60" />
+        <h2 className="min-w-0 grow truncate text-sm font-medium">
+          {title}
+          {typeof itemCount === "number" ? (
+            <span className="ml-1 font-normal text-muted-foreground tabular-nums">
+              ({itemCount})
+            </span>
+          ) : null}
+        </h2>
+        {onRefresh && refreshAriaLabel ? (
+          <button
+            aria-label={refreshAriaLabel}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={onRefresh}
+            type="button"
+          >
+            <RefreshCw size={14} />
+          </button>
+        ) : null}
       </div>
-      <nav aria-label={label} className="flex flex-col gap-px pb-3 p-2">
+      <nav aria-label={title} className="flex flex-col gap-px p-2 -mt-2 pb-3">
         {children}
       </nav>
     </div>
   );
 };
 
-const SearchableBlock = ({
-  blockKey,
-  className,
+const CollapsibleSection = ({
   children,
-  icon: Icon,
-  isSearchOpen,
-  onCloseSearch,
-  onOpenSearch,
+  className,
+  isExpanded,
+  itemCount,
   onRefresh,
-  onSearchKeyDown,
+  onToggle,
   refreshAriaLabel,
-  searchAriaLabel,
-  searchInputRef,
-  searchPlaceholder,
-  searchTerm,
-  setSearchTerm,
+  sectionKey,
   title,
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & {
-  blockKey: "streams" | "tables";
-  icon: React.ComponentType<{
-    className?: string;
-    size?: number;
-  }>;
-  isSearchOpen: boolean;
-  onOpenSearch: () => void;
-  onCloseSearch: () => void;
-  onRefresh: () => void;
-  onSearchKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void;
-  refreshAriaLabel: string;
-  searchAriaLabel: string;
-  searchTerm: string;
-  searchInputRef: React.RefObject<HTMLInputElement | null>;
-  searchPlaceholder: string;
-  setSearchTerm: (value: string) => void;
+  isExpanded: boolean;
+  itemCount?: number;
+  onRefresh?: () => void;
+  onToggle: () => void;
+  refreshAriaLabel?: string;
+  sectionKey: "streams" | "utilities";
   title: string;
 }) => {
   return (
     <div
-      className={cn("group/navigation-search relative", className)}
-      data-search-open={isSearchOpen ? "true" : "false"}
-      data-testid={`navigation-search-block-${blockKey}`}
+      className={cn("relative", className)}
+      data-expanded={isExpanded ? "true" : "false"}
+      data-testid={`navigation-section-${sectionKey}`}
       {...props}
     >
-      <div className="relative flex items-center gap-1 pt-4 pb-2 px-4 sticky top-0 backdrop-blur-sm min-h-10">
-        <div
-          className={cn(
-            "flex items-center gap-1 transition-opacity duration-200",
-            isSearchOpen && "opacity-0 pointer-events-none",
-          )}
+      <div className="sticky top-0 z-10 flex min-h-6 items-center gap-1 bg-background/95 px-3 pt-2 pb-4 backdrop-blur-sm -mt-2 border-t border-border/60">
+        <button
+          aria-controls={`navigation-${sectionKey}-items`}
+          aria-expanded={isExpanded}
+          className="flex min-w-0 flex-1 items-center gap-1 rounded-sm px-1 py-0.5 text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={onToggle}
+          type="button"
         >
-          <Icon size={16} className="text-muted-foreground/60" />
-          <h2 className="text-sm font-medium">{title}</h2>
-        </div>
-
-        <div
-          className={cn(
-            "ml-auto flex items-center gap-0.5 pr-0.5 transition-opacity duration-200",
-            isSearchOpen
-              ? "opacity-0 pointer-events-none"
-              : "opacity-0 group-hover/navigation-search:opacity-100 focus:opacity-100 focus-visible:opacity-100",
-          )}
-        >
-          <button
-            aria-label={searchAriaLabel}
-            className="flex h-6 w-6 items-center justify-center rounded-sm text-muted-foreground/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={onOpenSearch}
-            type="button"
-          >
-            <Search size={14} />
-          </button>
+          <ChevronRight
+            aria-hidden="true"
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none",
+              isExpanded && "rotate-90",
+            )}
+          />
+          <h2 className="min-w-0 truncate text-sm font-medium">
+            {title}
+            {typeof itemCount === "number" ? (
+              <span className="ml-1 font-normal text-muted-foreground tabular-nums">
+                ({itemCount})
+              </span>
+            ) : null}
+          </h2>
+        </button>
+        {isExpanded && onRefresh && refreshAriaLabel ? (
           <button
             aria-label={refreshAriaLabel}
-            className="flex h-6 w-6 items-center justify-center rounded-sm text-muted-foreground/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={onRefresh}
             type="button"
           >
             <RefreshCw size={14} />
           </button>
-        </div>
-
-        <div
-          data-testid={`navigation-search-input-wrapper-${blockKey}`}
-          className={cn(
-            "absolute right-4 top-1/2 -translate-y-1/2 origin-right transition-[opacity,transform] duration-200 ease-out will-change-transform w-[calc(100%-2rem)]",
-            isSearchOpen
-              ? "opacity-100 scale-x-100"
-              : "opacity-0 scale-x-0 pointer-events-none",
-          )}
-        >
-          <Input
-            aria-label={searchAriaLabel}
-            className="h-9 w-full bg-background shadow-none"
-            onChange={(event) => {
-              setSearchTerm(event.currentTarget.value);
-            }}
-            onKeyDown={onSearchKeyDown}
-            onBlur={(event) => {
-              if (event.currentTarget.value.trim().length > 0) {
-                return;
-              }
-
-              onCloseSearch();
-            }}
-            placeholder={searchPlaceholder}
-            ref={searchInputRef}
-            value={searchTerm}
-          />
-        </div>
+        ) : null}
       </div>
-      <nav aria-label={title} className="flex flex-col gap-px pb-3 p-2">
-        {children}
-      </nav>
+      {isExpanded ? (
+        <nav
+          aria-label={title}
+          className="flex flex-col gap-px p-2 pb-3"
+          id={`navigation-${sectionKey}-items`}
+        >
+          {children}
+        </nav>
+      ) : null}
     </div>
   );
 };
@@ -1017,7 +1043,7 @@ const SchemaSelector = () => {
   const isInitialIntrospectionLoad = isFetching && !hasResolvedIntrospection;
 
   return (
-    <div className="flex items-center gap-1 pt-4 pb-2 px-4 sticky top-0 backdrop-blur-sm">
+    <div className="flex items-center gap-1 px-4 pt-4 mb-1">
       <Select
         value={schemaParam}
         onValueChange={(schemaParam) => {
@@ -1027,7 +1053,7 @@ const SchemaSelector = () => {
           void setTableParam(tableParam);
         }}
       >
-        <SelectTrigger className="text-xs" label="Schema">
+        <SelectTrigger className="text-xs mb-2" label="Schema">
           <SelectValue placeholder="Select schema" />
         </SelectTrigger>
         <SelectContent>
@@ -1048,7 +1074,7 @@ const SchemaSelector = () => {
   );
 };
 
-Navigation.Block = Block;
+Navigation.CollapsibleSection = CollapsibleSection;
 Navigation.Item = Item;
 Navigation.SchemaSelector = SchemaSelector;
-Navigation.SearchableBlock = SearchableBlock;
+Navigation.Section = Section;
