@@ -4,7 +4,10 @@ export interface NavigationSearchUiState {
 }
 
 export type TableSearchUiState = NavigationSearchUiState;
-export type StreamSearchUiState = NavigationSearchUiState;
+
+export interface NavigationSectionUiState {
+  isExpanded: boolean;
+}
 
 export interface TableGridFocusRequestUiState {
   requestId: number;
@@ -12,6 +15,7 @@ export interface TableGridFocusRequestUiState {
 }
 
 export const TABLE_SEARCH_UI_STATE_KEY = "navigation:table-search";
-export const STREAM_SEARCH_UI_STATE_KEY = "navigation:stream-search";
+export const UTILITIES_SECTION_UI_STATE_KEY = "navigation:utilities-section";
+export const STREAMS_SECTION_UI_STATE_KEY = "navigation:streams-section";
 export const TABLE_GRID_FOCUS_REQUEST_UI_STATE_KEY =
   "navigation:table-grid-focus-request";
