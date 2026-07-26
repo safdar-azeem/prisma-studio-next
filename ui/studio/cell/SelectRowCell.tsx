@@ -15,7 +15,7 @@ export function SelectRowCell(props: SelectRowCellProps) {
       checked={row.getIsSelected()}
       disabled={!row.getCanSelect() || readonly}
       onCheckedChange={row.getToggleSelectedHandler()}
-      className="w-full h-full rounded-none border-none"
+      className="pointer-events-none size-4"
     />
   );
 }
