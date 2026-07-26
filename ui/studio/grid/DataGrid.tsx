@@ -2140,6 +2140,18 @@ export function DataGrid(props: DataGridProps) {
         return;
       }
 
+      // Plain click on an already-selected row toggles it off (checkbox UX).
+      if (rowSelectionState[rowId] === true) {
+        clearNativeTextSelection();
+        clearCellSelectionState();
+        const nextSelection = { ...rowSelectionState };
+        delete nextSelection[rowId];
+        setRowSelection(nextSelection);
+        rowSelectionDragRef.current = false;
+        rowSelectionAnchorRef.current = rowIndex;
+        return;
+      }
+
       selectSingleRowMode({ rowId, rowIndex, drag: isPrimaryButton });
     },
     [
