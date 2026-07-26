@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from "motion/react";
 import { JSX } from "react";
 
 import type { Adapter, AdapterError, Query } from "../../data";
@@ -12,6 +11,7 @@ import { StudioCommandPaletteProvider } from "./CommandPalette";
 import { StudioContextProvider, useStudio } from "./context";
 import { IntrospectionStatusNotice } from "./IntrospectionStatusNotice";
 import { Navigation } from "./Navigation";
+import type { StudioPendingChanges } from "./studio-pending-changes";
 import { StudioHeader } from "./StudioHeader";
 import { ConsoleView } from "./views/console/ConsoleView";
 import { MigrationsView } from "./views/migrations/MigrationsView";
@@ -68,9 +68,56 @@ export type StudioEvent = StudioEventBase & {
 export interface StudioProps {
   adapter: Adapter;
   hasDatabase?: boolean;
+  /**
+   * Optional host-owned controls rendered at the end of every Studio header.
+   *
+   * This is a generic extension point for embedders that own routing,
+   * tenancy or connection selection around Studio. Studio renders the node
+   * as-is and never inspects or interprets it, so the same slot can hold a
+   * connection picker, an environment badge or any other host affordance.
+   *
+   * The node should be memoised by the host: it is passed straight through
+   * React context, so a new element identity on every render will re-render
+   * every Studio header.
+   *
+   * Changing this prop does not reset database-bound state. Hosts that switch
+   * the underlying database must also pass a new `adapter`, which is what
+   * clears in-flight requests, cached rows and query state.
+   */
+  headerEndContent?: React.ReactNode;
   llm?: StudioLlm;
   onEvent?: (error: StudioEvent) => void;
+  /**
+   * Called when Studio's unsaved local edits change.
+   *
+   * Reports rows staged for insert and edits staged for update that have not
+   * been committed. Hosts use it to prompt before an action would discard that
+   * work - closing a tab, navigating away, or switching the database Studio is
+   * pointed at.
+   *
+   * The callback fires only when the summary changes, not on every keystroke,
+   * and receives a zeroed summary when Studio unmounts.
+   */
+  onPendingChangesChange?: (pendingChanges: StudioPendingChanges) => void;
   streamsUrl?: string;
+  /**
+   * Groups the navigation table list by detected name prefix.
+   *
+   * A single switch: off by default, in which case the sidebar keeps its
+   * existing flat, alphabetical list. There is nothing else to configure.
+   *
+   * When on, Studio reads the schema's own table names and groups those that
+   * share a leading word, so `AccountingVoucher` and `AccountingJournalEntry`
+   * end up under `Accounting`. Labels are taken verbatim from the names, so no
+   * assumption is made about what any prefix means; a schema using unfamiliar
+   * or non-English conventions groups just as well. Tables with no shared
+   * prefix are collected under `Other` rather than hidden, and a schema with no
+   * repeated prefixes at all simply stays flat.
+   *
+   * Grouping is suspended while a table search is active, so results are never
+   * buried inside a collapsed group.
+   */
+  tableGrouping?: boolean;
   /**
    * Custom theme configuration or CSS string from shadcn
    * Supports both parsed theme object and raw CSS string
@@ -85,9 +132,12 @@ export function Studio(props: StudioProps) {
   const {
     adapter,
     hasDatabase = true,
+    headerEndContent,
     llm,
     onEvent,
+    onPendingChangesChange,
     streamsUrl,
+    tableGrouping,
     theme,
   } = props;
 
@@ -100,7 +150,10 @@ export function Studio(props: StudioProps) {
     <StudioContextProvider
       adapter={adapter}
       hasDatabase={hasDatabase}
+      headerEndContent={headerEndContent}
       llm={llm}
+      onPendingChangesChange={onPendingChangesChange}
+      tableGrouping={tableGrouping}
       onEvent={onEvent}
       streamsUrl={streamsUrl}
       theme={theme}
@@ -156,23 +209,11 @@ function StudioContent() {
             className="relative flex h-full min-h-0 w-full min-w-0 gap-0 overflow-hidden rounded-lg bg-background"
             data-testid="studio-shell"
           >
-            <AnimatePresence mode="wait">
-              {isNavigationOpen && (
-                <motion.div
-                  initial={{ width: 0, opacity: 0 }}
-                  animate={{ width: "auto", opacity: 1 }}
-                  exit={{ width: 0, opacity: 0 }}
-                  transition={{ duration: 0.14 }}
-                >
-                  <Navigation />
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {isNavigationOpen && <Navigation />}
 
-            <motion.div
+            <div
               className="flex h-full min-h-0 min-w-0 flex-1 flex-col self-stretch overflow-hidden rounded-lg bg-secondary p-px"
               data-testid="studio-main-pane"
-              transition={{ duration: 0.14 }}
             >
               {shouldShowStartupIntrospectionRecovery ? (
                 <StartupIntrospectionRecoveryView
@@ -187,7 +228,7 @@ function StudioContent() {
               ) : (
                 <View />
               )}
-            </motion.div>
+            </div>
           </div>
         </div>
       </StudioCommandPaletteProvider>
