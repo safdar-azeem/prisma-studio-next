@@ -2,7 +2,7 @@
 
 A redesigned Prisma Studio database editor with automatic table grouping, seamless shard switching, and a cleaner, more polished interface.
 
-![Prisma Studio Next](./prisma-studio-next-thumbnail.jpeg)
+![Prisma Studio Next](https://raw.githubusercontent.com/safdar-azeem/prisma-studio-next/main/prisma-studio-next-thumbnail.jpeg)
 
 `prisma-studio-next` preserves the original Prisma Studio features, including schema exploration, record editing, filtering, sorting, pagination, table relations, and SQL queries.
 
