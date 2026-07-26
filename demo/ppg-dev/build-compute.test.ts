@@ -1,0 +1,289 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterAll, describe, expect, it } from "vitest";
+
+function runProcess(
+  command: string,
+  args: string[],
+  options?: {
+    cwd?: string;
+    env?: NodeJS.ProcessEnv;
+  },
+): Promise<{ code: number | null; stderr: string; stdout: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd: options?.cwd,
+      env: {
+        ...process.env,
+        ...options?.env,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+
+    child.stdout.on("data", (chunk) => {
+      stdout += String(chunk);
+    });
+
+    child.stderr.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+
+    child.on("error", reject);
+    child.on("close", (code) => {
+      resolve({ code, stderr, stdout });
+    });
+  });
+}
+
+async function getBunVersion(): Promise<string | null> {
+  try {
+    const result = await runProcess("bun", ["--version"]);
+
+    return result.code === 0 ? result.stdout.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function supportsBundledPrismaDevBoot(bunVersion: string): boolean {
+  const [major = 0, minor = 0, patch = 0] = bunVersion
+    .split(".")
+    .map((segment) => Number.parseInt(segment, 10));
+
+  if (major !== 1) {
+    return major > 1;
+  }
+
+  if (minor !== 3) {
+    return minor > 3;
+  }
+
+  return patch >= 0;
+}
+
+function normalizeBundledServerStderr(stderr: string): string {
+  return stderr
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .filter((line) => !line.startsWith("[gc] forced GC"))
+    .join("\n");
+}
+
+async function getAvailablePort(): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    const server = createServer();
+
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+
+      if (!address || typeof address === "string") {
+        reject(new Error("Failed to allocate a local port."));
+        return;
+      }
+
+      const { port } = address;
+      server.close((error) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+
+        resolve(port);
+      });
+    });
+  });
+}
+
+async function waitForHttp(url: string): Promise<Response> {
+  const deadline = Date.now() + 30_000;
+  let lastError: unknown = null;
+
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url);
+
+      if (response.ok) {
+        return response;
+      }
+
+      lastError = new Error(`Unexpected status ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Timed out waiting for bundled demo server.");
+}
+
+const tempDirs = new Set<string>();
+
+afterAll(async () => {
+  await Promise.all(
+    [...tempDirs].map(async (dir) => {
+      await rm(dir, { force: true, recursive: true });
+    }),
+  );
+});
+
+describe("build-compute", () => {
+  it(
+    "copies stable Prisma dev runtime assets next to the bundled server entrypoint",
+    async () => {
+      const bunVersion = await getBunVersion();
+
+      if (!bunVersion) {
+        return;
+      }
+
+      const outputDir = await mkdtemp(
+        join(tmpdir(), "studio-build-compute-output-"),
+      );
+      tempDirs.add(outputDir);
+
+      const build = await runProcess(
+        "bun",
+        ["demo/ppg-dev/build-compute.ts", outputDir],
+        {
+          cwd: process.cwd(),
+          env: {
+            STUDIO_DEMO_AI_ENABLED: "false",
+          },
+        },
+      );
+
+      expect(build.code).toBe(0);
+      expect(build.stderr).toBe("");
+
+      const rootEntries = await readdir(outputDir);
+      const bundleEntries = await readdir(join(outputDir, "bundle"));
+
+      expect(rootEntries).toContain("bundle");
+      expect(rootEntries).toContain("touch");
+      expect(rootEntries.some((entry) => entry.endsWith(".tar.gz"))).toBe(false);
+      expect(rootEntries.some((entry) => entry.endsWith(".wasm"))).toBe(false);
+      expect(rootEntries.some((entry) => entry.endsWith(".data"))).toBe(false);
+
+      expect(bundleEntries).toContain("server.bundle.js");
+      expect(bundleEntries).toContain("compute-entrypoint.js");
+      expect(bundleEntries).toContain("initdb.wasm");
+      expect(bundleEntries).toContain("pglite.data");
+      expect(bundleEntries).toContain("pglite.wasm");
+      expect(bundleEntries).toContain("pglite-seed.tar.gz");
+      expect(
+        bundleEntries.some(
+          (entry) => entry.includes(".tar-") && entry.endsWith(".gz"),
+        ),
+      ).toBe(true);
+
+      const touchEntries = await readdir(join(outputDir, "touch"));
+      const hashVendorEntries = await readdir(
+        join(outputDir, "touch", "hash_vendor"),
+      );
+      const workerBundle = await readFile(
+        join(outputDir, "touch", "processor_worker.js"),
+        "utf8",
+      );
+
+      expect(touchEntries).toContain("processor_worker.js");
+      expect(touchEntries).toContain("hash_vendor");
+      expect(hashVendorEntries).toContain("LICENSE.hash-wasm");
+      expect(hashVendorEntries).toContain("NOTICE.md");
+      expect(hashVendorEntries).toContain("xxhash3.umd.min.cjs");
+      expect(hashVendorEntries).toContain("xxhash32.umd.min.cjs");
+      expect(hashVendorEntries).toContain("xxhash64.umd.min.cjs");
+      expect(workerBundle).not.toContain('from "better-result"');
+      expect(workerBundle).not.toContain('from "ajv"');
+
+      const serverBundle = await readFile(
+        join(outputDir, "bundle", "server.bundle.js"),
+        "utf8",
+      );
+      expect(serverBundle).not.toContain(
+        "sourceMappingURL=data:application/json;base64",
+      );
+      const computeEntrypoint = await readFile(
+        join(outputDir, "bundle", "compute-entrypoint.js"),
+        "utf8",
+      );
+      expect(computeEntrypoint).toContain(
+        'process.env.STUDIO_DEMO_PORT ??= "8080";',
+      );
+      expect(computeEntrypoint).toContain(
+        'await import("./server.bundle.js");',
+      );
+
+      if (!supportsBundledPrismaDevBoot(bunVersion)) {
+        return;
+      }
+
+      const port = await getAvailablePort();
+      const serverProcess = spawn("bun", ["./bundle/compute-entrypoint.js"], {
+        cwd: outputDir,
+        env: {
+          ...process.env,
+          STUDIO_DEMO_AI_ENABLED: "false",
+          STUDIO_DEMO_PORT: String(port),
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+
+      let stdout = "";
+      let stderr = "";
+
+      serverProcess.stdout.on("data", (chunk) => {
+        stdout += String(chunk);
+      });
+      serverProcess.stderr.on("data", (chunk) => {
+        stderr += String(chunk);
+      });
+
+      try {
+        const response = await waitForHttp(
+          `http://127.0.0.1:${port}/api/config`,
+        );
+        const payload = (await response.json()) as {
+          bootId?: unknown;
+          streams?: {
+            url?: unknown;
+          };
+        };
+
+        expect(typeof payload.bootId).toBe("string");
+        expect(typeof payload.streams?.url).toBe("string");
+        expect(payload.streams?.url).toBe("/api/streams");
+
+        const faviconResponse = await fetch(
+          `http://127.0.0.1:${port}/favicon.ico`,
+        );
+        expect(faviconResponse.status).toBe(204);
+      } finally {
+        serverProcess.kill("SIGTERM");
+        if (
+          serverProcess.exitCode === null &&
+          serverProcess.signalCode === null
+        ) {
+          await new Promise<void>((resolve) => {
+            serverProcess.once("close", () => resolve());
+          });
+        }
+      }
+
+      expect(normalizeBundledServerStderr(stderr)).toBe("");
+      expect(stdout).toContain(`http://localhost:${port}`);
+    },
+    120_000,
+  );
+});
