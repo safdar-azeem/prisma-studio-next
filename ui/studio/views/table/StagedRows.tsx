@@ -120,15 +120,13 @@ export function StagedRows(props: Props) {
                   {...propz}
                 >
                   <Button
-                    className="peer shrink-0 border border-primary shadow focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring bg-background w-full h-full rounded-none border-none"
+                    className="flex size-4 items-center justify-center rounded-sm border border-muted-foreground/50 bg-background text-muted-foreground shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     disabled={readonly}
                     onClick={() => removeStagedRow(rowIndex)}
                     variant={null}
                     size="icon"
                   >
-                    <span className="flex items-center justify-center text-current">
-                      <Minus className="opacity-10" size={14} />
-                    </span>
+                    <Minus size={14} />
                   </Button>
                 </Cell>
               );
