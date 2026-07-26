@@ -1103,7 +1103,7 @@ describe("DataGrid interactions", () => {
     });
 
     const spacerHeader = container.querySelector(
-      'th[aria-label="Row selection spacer"]',
+      'th[aria-label="Select all rows"]',
     );
 
     if (!(spacerHeader instanceof HTMLElement)) {
@@ -1128,7 +1128,7 @@ describe("DataGrid interactions", () => {
     });
 
     const spacerHeader = container.querySelector(
-      'th[aria-label="Row selection spacer"]',
+      'th[aria-label="Select all rows"]',
     );
 
     if (!(spacerHeader instanceof HTMLElement)) {
@@ -1139,7 +1139,7 @@ describe("DataGrid interactions", () => {
     expect(getSelectedRowCount()).toBe(rows.length);
 
     const rerenderedSpacerHeader = container.querySelector(
-      'th[aria-label="Row selection spacer"]',
+      'th[aria-label="Select all rows"]',
     );
 
     if (!(rerenderedSpacerHeader instanceof HTMLElement)) {
@@ -1202,6 +1202,29 @@ describe("DataGrid interactions", () => {
       button: 0,
       shiftKey: true,
     });
+    dispatchMouse(window, "mouseup");
+
+    expect(getSelectedRowCount()).toBe(0);
+    expect(getCell(0, "__ps_select").closest("tr")?.dataset.rowSelected).toBe(
+      undefined,
+    );
+
+    cleanup();
+  });
+
+  it("toggles a selected row off on a plain click of its selector checkbox", () => {
+    createSelection({ isCollapsed: true });
+
+    const { cleanup, getCell, getSelectedRowCount } = renderGrid({
+      columnDefs: createReadOnlyColumns({ includeRowSelector: true }),
+    });
+
+    dispatchMouse(getCell(0, "__ps_select"), "mousedown", { button: 0 });
+    dispatchMouse(window, "mouseup");
+
+    expect(getSelectedRowCount()).toBe(1);
+
+    dispatchMouse(getCell(0, "__ps_select"), "mousedown", { button: 0 });
     dispatchMouse(window, "mouseup");
 
     expect(getSelectedRowCount()).toBe(0);
@@ -1412,7 +1435,7 @@ describe("DataGrid interactions", () => {
     });
 
     const spacerHeader = container.querySelector(
-      'th[aria-label="Row selection spacer"]',
+      'th[aria-label="Select all rows"]',
     );
 
     if (!(spacerHeader instanceof HTMLElement)) {
