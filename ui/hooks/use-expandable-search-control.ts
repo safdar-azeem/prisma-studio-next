@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { shouldCollapseExpandableSearchControl } from "./expandable-search-viewport";
 import { useUiState } from "./use-ui-state";
 
 interface SearchControlUiState {
@@ -75,7 +76,9 @@ export function useExpandableSearchControl(
   const [searchUiState, setSearchUiState] = useUiState<SearchControlUiState>(
     supportsSearch ? `${uiStateKeyPrefix}:${scopeKey}` : undefined,
     {
-      isOpen: searchTerm.length > 0,
+      // Desktop keeps the field open by default; compact viewports still open
+      // automatically when a URL search term is already present.
+      isOpen: true,
     },
   );
   const [searchInput, setSearchInput] = useState(searchTerm);
@@ -179,7 +182,7 @@ export function useExpandableSearchControl(
       return;
     }
 
-    if (searchTerm.length > 0) {
+    if (searchTerm.length > 0 || !shouldCollapseExpandableSearchControl()) {
       setSearchUiState({
         isOpen: true,
       });
@@ -226,11 +229,12 @@ export function useExpandableSearchControl(
 
   const closeSearch = useCallback(() => {
     searchInputRef.current?.blur();
-    setSearchUiState({
-      isOpen: false,
-    });
     setSearchInput("");
     void applySearchValue("");
+    setSearchUiState({
+      // Persistently visible on desktop; only compact layouts collapse to icon.
+      isOpen: !shouldCollapseExpandableSearchControl(),
+    });
   }, [applySearchValue, setSearchUiState]);
 
   const openSearch = useCallback(() => {
