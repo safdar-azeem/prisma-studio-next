@@ -110,7 +110,7 @@ function patchStudioPackage(pkg, args = {}) {
   const { logger } = args;
 
   if (
-    pkg.name !== "@prisma/studio-core" ||
+    pkg.name !== "prisma-studio-next" ||
     !isLocalStreamsOverrideEnabled(args.env)
   ) {
     return pkg;
