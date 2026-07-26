@@ -44,6 +44,8 @@ export function runExportCheck(cwd = process.cwd()) {
         "node16",
         "--exclude-entrypoints",
         "ui/index.css",
+        // Asset-only export; attw expects JS/TS declarations for every entry.
+        "favicon.ico",
       ],
       {
         cwd,
