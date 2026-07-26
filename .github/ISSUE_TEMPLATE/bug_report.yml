@@ -1,6 +1,6 @@
 # https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository
 name: Bug report
-description: Report a bug in Prisma Studio (@prisma/studio-core)
+description: Report a bug in Prisma Studio (prisma-studio-next)
 labels: ['kind/bug']
 body:
   - type: markdown
@@ -8,7 +8,9 @@ body:
       value: |
         Thanks for taking the time to report a bug! 🙏
 
-        This repository hosts **@prisma/studio-core**, the Prisma Studio UI used by the `prisma studio` CLI command (Prisma v7+), embedded distributions, and the Prisma VS Code extension.
+        This repository hosts **prisma-studio-next**, a fork of Prisma's `@prisma/studio-core` maintained for use with `prisma-sharding`.
+
+        If you can reproduce the problem with upstream `@prisma/studio-core` (or with `npx prisma studio`), please report it to [prisma/studio](https://github.com/prisma/studio/issues) instead — it is not specific to this fork.
 
         If your problem is with the Prisma ORM, migrations, or the CLI itself (not the Studio UI), please file it in [prisma/prisma](https://github.com/prisma/prisma/issues) instead.
 
@@ -20,7 +22,7 @@ body:
       description: How are you running Prisma Studio?
       options:
         - 'Prisma CLI (`prisma studio`, Prisma v7 or later)'
-        - 'Embedded (@prisma/studio-core in my own app)'
+        - 'Embedded (prisma-studio-next in my own app)'
         - 'VS Code extension (Prisma)'
         - 'Other / not sure'
     validations:
@@ -52,12 +54,12 @@ body:
     attributes:
       label: Prisma & studio-core versions
       description: |
-        Run `npx prisma --version` and paste the output. If you embed Studio, also include your `@prisma/studio-core` version from `package.json`.
+        Run `npx prisma --version` and paste the output. If you embed Studio, also include your `prisma-studio-next` version from `package.json`.
       render: shell
       placeholder: |
         Output of `npx prisma --version`
 
-        @prisma/studio-core version (if embedded): x.y.z
+        prisma-studio-next version (if embedded): x.y.z
     validations:
       required: true
 
