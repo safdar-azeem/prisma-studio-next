@@ -1,14 +1,19 @@
 {
-  "name": "@prisma/studio-core",
-  "version": "0.33.0",
-  "description": "Modular Prisma Studio components",
+  "name": "prisma-studio-next",
+  "version": "0.0.1",
+  "description": "Embeddable Studio components for prisma-sharding. Fork of @prisma/studio-core.",
+  "author": "safdar-azeem",
   "repository": {
     "type": "git",
-    "url": "https://github.com/prisma/studio"
+    "url": "https://github.com/safdar-azeem/prisma-studio-next"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./favicon.ico": "./favicon.ico",
     "./data": {
       "import": {
         "types": "./dist/data/index.d.ts",
@@ -240,6 +245,7 @@
   },
   "files": [
     "dist",
+    "favicon.ico",
     "NOTICE"
   ],
   "peerDependencies": {
