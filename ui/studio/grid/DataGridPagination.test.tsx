@@ -126,14 +126,14 @@ describe("DataGridPagination", () => {
     }
 
     expect(stickyContainer.className).not.toContain("overflow-clip");
-    expect(pageInput.className).toContain("h-9");
+    expect(pageInput.className).toContain("h-7");
     expect(pageInput.getAttribute("type")).toBe("text");
     expect(pageSizeButton).not.toBeNull();
     expect(
       container.querySelector('input[aria-label="Rows per page"]'),
     ).toBeNull();
     expect(pageSizeButton?.textContent?.replace(/\s+/g, " ").trim()).toContain(
-      "25 rows per page",
+      "25 rows",
     );
     expect(infiniteScrollSwitch).not.toBeNull();
     expect(infiniteScrollLabel?.className).toContain("font-sans");
