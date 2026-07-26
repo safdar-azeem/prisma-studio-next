@@ -25,7 +25,7 @@ const defaultCellContentClassName = cn(
   "relative z-10 block h-(--studio-cell-height) w-full px-(--studio-cell-spacing)",
   "truncate text-xs font-mono text-foreground",
   "leading-(--studio-cell-height)",
-  "group-data-[select=true]:p-0",
+  "group-data-[select=true]:flex group-data-[select=true]:items-center group-data-[select=true]:justify-center group-data-[select=true]:p-0 group-data-[select=true]:leading-none",
 );
 
 export const stagedCellClassName = cn(
