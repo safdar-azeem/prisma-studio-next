@@ -27,7 +27,7 @@ const writeFixtureFiles = ({
     join(directory, "package.json"),
     JSON.stringify(
       {
-        name: "@prisma/studio-core",
+        name: "prisma-studio-next",
         version,
       },
       null,
@@ -43,7 +43,7 @@ describe("prepareRelease", () => {
     tempDirectories.push(directory);
 
     writeFixtureFiles({
-      changelog: "# @prisma/studio-core\n\n## 1.2.3\n\n- Previous release.\n",
+      changelog: "# prisma-studio-next\n\n## 1.2.3\n\n- Previous release.\n",
       directory,
       version: "1.2.4",
     });
@@ -71,7 +71,7 @@ describe("prepareRelease", () => {
     tempDirectories.push(directory);
 
     writeFixtureFiles({
-      changelog: "# @prisma/studio-core\n\n## 1.2.3\n\n- Current release.\n",
+      changelog: "# prisma-studio-next\n\n## 1.2.3\n\n- Current release.\n",
       directory,
       version: "1.2.3",
     });
