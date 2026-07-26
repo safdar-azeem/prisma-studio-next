@@ -1,12 +1,30 @@
-# Releasing `@prisma/studio-core`
+# Releasing `prisma-studio-next`
 
-This repository supports two release paths. Both publish from `main`, use npm trusted publishing through GitHub OIDC, and publish the root package as `@prisma/studio-core`.
+This repository supports three release paths. The two CI paths publish from `main` using npm
+trusted publishing through GitHub OIDC; the third is a local escape hatch. All publish the
+root package as `prisma-studio-next`.
+
+`prisma-studio-next` is published alongside `prisma-sharding` as an unscoped npm package. It
+is a fork of Prisma's `@prisma/studio-core`; see `NOTICE` for upstream attribution, which the
+rename does not affect.
 
 ## One-Time Setup
 
-Configure `@prisma/studio-core` in npm as a trusted publisher for the `prisma/studio` GitHub repository and the publish workflow. The workflow does not use `NPM_TOKEN`.
+1. **Claim the package name.** `prisma-studio-next` is unscoped, so the name must still be
+   available on npm and owned by the publishing account before the first release. Check with
+   `npm view prisma-studio-next` — a `404` means the name is free.
 
-Keep `package.json` `repository.url` set to `https://github.com/prisma/studio`. npm validates that package metadata against the GitHub Actions provenance bundle during trusted publishing.
+2. **Configure trusted publishing.** Add `prisma-studio-next` in npm as a trusted
+   publisher for this GitHub repository and the `publish` workflow. The workflow does not use
+   `NPM_TOKEN`.
+
+3. **Keep `repository.url` accurate.** npm validates `package.json` metadata against the
+   GitHub Actions provenance bundle during trusted publishing, so `repository.url` must match
+   the repository the workflow runs in exactly, or the publish is rejected. It is currently
+   `https://github.com/safdar-azeem/prisma-studio-next`.
+
+The workflow publishes with `--access public`. `--provenance` additionally requires this
+repository to be public.
 
 ## Path 1: Changesets Release PR
 
@@ -28,6 +46,27 @@ Use this path when `main` already contains the version you want to publish and y
 4. Run the workflow on `main` and enter the exact version.
 
 The workflow checks that the requested version matches `package.json` on `main` and that npm does not already have that version. If `CHANGELOG.md` contains `## <version>`, that section becomes the GitHub release notes. If it does not, the publish still succeeds and the GitHub release is created with empty notes.
+
+## Path 3: Local Publish
+
+Use this only when you need to publish from a workstation rather than CI.
+
+```bash
+pnpm publish
+```
+
+`publishConfig.access` is already `public`, so no flag is needed.
+
+Do **not** add `--provenance` locally. Provenance is generated from CI identity, so outside a
+supported CI provider npm fails immediately with:
+
+```text
+npm error EUSAGE
+npm error Automatic provenance generation not supported for provider: null
+```
+
+That failure happens before npm contacts the registry, so it tells you nothing about whether
+the package is publishable. Provenance belongs to the `publish` workflow only.
 
 ## Local Commands
 
