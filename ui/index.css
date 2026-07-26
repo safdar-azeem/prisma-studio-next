@@ -39,8 +39,14 @@
   --color-staged-cell-background: var(--studio-staged-cell-background);
 
   --color-studio-background: var(--background);
+  /*
+   * Rows are deliberately not striped: odd and even resolve to the same
+   * surface so the grid reads as one continuous sheet. The odd/even utility
+   * classes stay in place throughout the grid — restoring stripes is a matter
+   * of pointing the `even` variables back at `--secondary`.
+   */
   --color-table-cell-odd: var(--background);
-  --color-table-cell-even: var(--secondary);
+  --color-table-cell-even: var(--background);
   --color-table-row-selected-odd: color-mix(
     in oklab,
     var(--background) 90%,
@@ -48,10 +54,16 @@
   );
   --color-table-row-selected-even: color-mix(
     in oklab,
-    var(--secondary) 90%,
+    var(--background) 90%,
     var(--primary) 10%
   );
-  --color-table-head: var(--background);
+  /*
+   * The header is the one banded surface left in the grid: rows are uniform,
+   * so this is what separates column names from data. It needs its own token
+   * per theme rather than reusing `--secondary`, which in dark mode sits at
+   * oklch(0.14) — indistinguishable from the 0.141 background.
+   */
+  --color-table-head: var(--table-head);
   --color-table-border: var(--border);
 
   --animate-indeterminate: indeterminate 1.5s infinite ease-in-out;
@@ -182,17 +194,18 @@
   --popover-foreground: oklch(0.141 0.005 285.823);
   --primary: oklch(0.64 0.1423 268.56);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
+  --secondary: oklch(0.955 0.002 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
+  --table-head: oklch(0.955 0.002 286.375);
+  --muted: oklch(0.955 0.002 286.375);
+  --muted-foreground: oklch(0.47 0.016 285.938);
+  --accent: oklch(0.94 0.003 286.375);
   --accent-foreground: oklch(0.21 0.006 285.885);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
+  --border: oklch(0.86 0.005 286.32);
+  --input: oklch(0.82 0.006 286.32);
+  --ring: oklch(0.58 0.08 268.56);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -206,41 +219,42 @@
   --text-xs: 0.75rem;
   --chart-background: oklch(1 0 0);
   --chart-foreground: oklch(0.145 0.004 285);
-  --chart-foreground-muted: oklch(0.55 0.014 260);
+  --chart-foreground-muted: oklch(0.48 0.014 260);
   --chart-line-primary: var(--chart-1);
   --chart-line-secondary: var(--chart-2);
   --chart-crosshair: oklch(0.4 0.1828 274.34);
-  --chart-grid: oklch(0.9 0 0);
+  --chart-grid: oklch(0.84 0 0);
   --chart-tooltip-background: oklch(0.21 0.006 285 / 0.8);
   --chart-tooltip-foreground: oklch(0.985 0 0);
-  --chart-tooltip-muted: oklch(0.65 0.01 260);
+  --chart-tooltip-muted: oklch(0.72 0.01 260);
   --chart-marker-background: oklch(0.97 0.005 260);
-  --chart-marker-border: oklch(0.85 0.01 260);
-  --chart-marker-foreground: oklch(0.3 0.01 260);
-  --chart-ring-background: oklch(0.9 0.005 260 / 0.25);
-  --chart-label: oklch(0.45 0.01 260);
+  --chart-marker-border: oklch(0.78 0.01 260);
+  --chart-marker-foreground: oklch(0.28 0.01 260);
+  --chart-ring-background: oklch(0.84 0.005 260 / 0.3);
+  --chart-label: oklch(0.4 0.01 260);
 }
 
 .dark {
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285.885);
+  --card: oklch(0.14 0 0);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.21 0.006 285.885);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.64 0.1423 268.56);
   --primary-foreground: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.274 0.006 286.033);
+  --secondary: oklch(0.14 0 0);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
+  --table-head: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.3 0.006 286.033);
+  --muted-foreground: oklch(0.78 0.014 286.067);
+  --accent: oklch(0.32 0.008 286.033);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
+  --border: oklch(1 0 0 / 16%);
+  --input: oklch(1 0 0 / 22%);
+  --ring: oklch(0.72 0.1 268.56);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -249,15 +263,15 @@
   --studio-staged-cell-background: oklch(0.58 0.042 92 / 0.18);
   --studio-staged-cell-background-hover: oklch(0.63 0.05 92 / 0.24);
   --chart-background: oklch(0.145 0 0);
-  --chart-foreground: oklch(0.45 0 0);
-  --chart-foreground-muted: oklch(0.65 0.01 260);
-  --chart-crosshair: oklch(0.45 0 0);
-  --chart-grid: oklch(0.25 0 0);
-  --chart-marker-background: oklch(0.25 0.01 260);
-  --chart-marker-border: oklch(0.4 0.01 260);
-  --chart-marker-foreground: oklch(0.9 0 0);
-  --chart-ring-background: oklch(0.35 0.01 260 / 0.25);
-  --chart-label: oklch(0.75 0.01 260);
+  --chart-foreground: oklch(0.58 0 0);
+  --chart-foreground-muted: oklch(0.72 0.01 260);
+  --chart-crosshair: oklch(0.58 0 0);
+  --chart-grid: oklch(0.34 0 0);
+  --chart-marker-background: oklch(0.28 0.01 260);
+  --chart-marker-border: oklch(0.5 0.01 260);
+  --chart-marker-foreground: oklch(0.92 0 0);
+  --chart-ring-background: oklch(0.4 0.01 260 / 0.3);
+  --chart-label: oklch(0.8 0.01 260);
 }
 
 @layer base {
