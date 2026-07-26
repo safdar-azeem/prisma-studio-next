@@ -1,7 +1,7 @@
 {
   "name": "prisma-studio-next",
   "version": "0.0.1",
-  "description": "Embeddable Studio components for prisma-sharding. Fork of @prisma/studio-core.",
+  "description": "A redesigned Prisma Studio database editor with automatic database grouping, better data management, seamless shard switching, and a cleaner, more polished interface. Fork of @prisma/studio-core.",
   "author": "safdar-azeem",
   "repository": {
     "type": "git",
