@@ -3,7 +3,10 @@ import { act } from "react";
 import { type Mock, vi } from "vitest";
 
 import { TableHead } from "../../components/ui/table";
+import { cn } from "../../lib/utils";
 import { Cell, type CellProps } from "../cell/Cell";
+import { SelectHeaderCell } from "../cell/SelectHeaderCell";
+import { SelectRowCell } from "../cell/SelectRowCell";
 
 export type GridRow = Record<string, unknown>;
 export type GridColumnDef = ColumnDef<GridRow>;
@@ -58,14 +61,24 @@ export function createReadOnlyColumns(args?: {
     enableSorting: false,
     size: 35,
     minSize: 35,
-    header() {
+    header({ table }) {
       return (props: Omit<CellProps, "children" | "ref">) => (
-        <TableHead {...props} aria-label="Row selection spacer" />
+        <TableHead
+          {...props}
+          aria-label="Select all rows"
+          className={cn(props.className, "p-0")}
+        >
+          <div className="flex h-(--studio-cell-height) w-full items-center justify-center">
+            <SelectHeaderCell readonly={false} table={table} />
+          </div>
+        </TableHead>
       );
     },
-    cell() {
+    cell({ row }) {
       return (props: Omit<CellProps, "children" | "ref">) => (
-        <Cell data-select="true" {...props} />
+        <Cell data-select="true" {...props}>
+          <SelectRowCell readonly={false} row={row} />
+        </Cell>
       );
     },
   };
