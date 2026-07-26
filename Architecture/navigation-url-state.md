@@ -33,6 +33,8 @@ This architecture governs:
 - Hash synchronization MUST go through `NuqsHashAdapter`.
 - Components MUST NOT write `window.location.hash` directly.
 - Components MUST NOT parse URL params manually.
+- Optional table grouping (`StudioProps.tableGrouping`) is a navigation presentation concern only. It MUST NOT introduce URL keys, change `schema` / `table` selection semantics, or hide tables from search or deep links. Group expand/collapse state belongs in UI state, not the hash.
+- Group collapse MUST remain under user control for every group, including the group that contains the active table. Navigating to a different table SHOULD expand that table's group if it was collapsed.
 
 ## Supported URL Keys
 
