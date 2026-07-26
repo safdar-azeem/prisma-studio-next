@@ -8,7 +8,7 @@ Each adapter handles introspection, querying, inserts, updates, and deletes whil
 ## PostgreSQL SSL Connection Parameters
 
 PostgreSQL connection strings can carry the standard libpq SSL parameters `sslrootcert`, `sslcert`, `sslkey`, `sslpassword`, and `sslmode`, so Studio hosts can connect to TLS-protected databases such as managed Postgres with custom CAs or mutual TLS.
-The `createPostgresJSConnectionConfig` helper in `@prisma/studio-core/data/postgresjs` consumes these parameters client-side — reading certificate files from disk and mapping the mode to TLS verification behavior — and strips the SSL file parameters (`sslrootcert`, `sslcert`, `sslkey`, `sslpassword`), plus any accompanying `sslmode`, from the connection string so postgres.js does not forward them to the server as runtime configuration parameters.
+The `createPostgresJSConnectionConfig` helper in `prisma-studio-next/data/postgresjs` consumes these parameters client-side — reading certificate files from disk and mapping the mode to TLS verification behavior — and strips the SSL file parameters (`sslrootcert`, `sslcert`, `sslkey`, `sslpassword`), plus any accompanying `sslmode`, from the connection string so postgres.js does not forward them to the server as runtime configuration parameters.
 A standalone `sslmode` without SSL file parameters is left in the connection string untouched, since postgres.js consumes it natively.
 
 ## Live Introspection and Schema Discovery
@@ -61,21 +61,28 @@ Table-name metadata is normalized into local TanStack DB state and queried live 
 
 The sidebar width is user-resizable from a drag handle on its right edge, so long table and stream names stay fully readable instead of being cut off at a fixed width.
 The handle also supports keyboard resizing (`ArrowLeft` / `ArrowRight`, plus `Home` / `End` for the extremes), and the width is clamped to a 192px minimum and a 520px maximum, additionally capped at 60% of the viewport width on narrow screens, so both the sidebar and the main content stay usable.
-The chosen width is persisted in local Studio UI state, so it survives navigation and reopening Studio; the default width is unchanged until the user resizes.
+The chosen width is persisted in local Studio UI state, so it survives navigation and reopening Studio; the default width is 216px until the user resizes.
+
+## Sidebar Layout
+
+The left sidebar keeps the Prisma Studio logo and schema selector at the top, then organizes the rest as:
+
+- `Utilities` — a compact collapsible section (collapsed by default) for Visualizer, Console, SQL, Migrations, and Queries when configured
+- permanently visible `Search tables` field directly under Utilities
+- `Tables` — the table list with count and refresh; tables can still be grouped by naming prefix when grouping is enabled
+- `Streams` — a compact collapsible section at the bottom that stays collapsed by default so stream navigation does not compete with table browsing
 
 ## Sidebar Table Name Search
 
-Table filtering is available inline in the Tables header, so search is there when needed without permanent UI clutter.
-The field opens and closes with keyboard-friendly behavior, filters table names in real time from local state, and supports `ArrowUp` / `ArrowDown` plus `Enter` to choose a table without leaving the keyboard.
-The same hover affordance also exposes a refresh action next to search, so users can reload schema and table metadata from the sidebar header without permanently spending space on extra controls.
-Choosing a filtered table, whether by `Enter` or mouse click, closes the search field and hands focus to the table grid so users can continue scrolling the new result set immediately.
+`Search tables` stays permanently visible below Utilities (leading icon, `⌘K` hint), so users can filter tables immediately without hover-only icons.
+The field filters table names in real time from local state and supports `ArrowUp` / `ArrowDown` plus `Enter` to choose a table without leaving the keyboard.
+Choosing a filtered table, whether by `Enter` or mouse click, clears the search term and hands focus to the table grid so users can continue scrolling the new result set immediately.
 
 ## Sidebar Streams Navigation
 
-Studio can optionally connect to a Prisma Streams server alongside the database connection and show a `Streams` section directly under `Tables` in the sidebar.
-The list reuses the same compact navigation shell as table browsing, loads live stream names from the configured Streams base URL, and disappears entirely when Studio is embedded without Streams configured.
-Streams also reuse the same inline filter disclosure as tables, so the `Streams` header can open an in-place search field with the same keyboard flow, real-time local filtering, and `ArrowUp` / `ArrowDown` plus `Enter` selection behavior instead of introducing a second sidebar filtering pattern.
-That shared hover affordance also adds a stream-list refresh button beside search, so the current Streams server can be queried again on demand without opening the field first or adding permanent chrome to the sidebar header.
+Studio can optionally connect to a Prisma Streams server alongside the database connection and show a collapsible `Streams` section at the bottom of the sidebar.
+The list loads live stream names from the configured Streams base URL and disappears entirely when Studio is embedded without Streams configured.
+Streams stay collapsed by default, expand when the user opens the section or lands on a stream view, and do not include a sidebar stream-name search field.
 
 ## Prisma WAL Table History
 
@@ -122,9 +129,9 @@ The local `ppg-dev` demo now seeds paired `app-events` and `app-traces` streams 
 
 ## Stream Search and Match Highlighting
 
-When a stream advertises search capability in its `_details` descriptor, Studio reuses the same compact expandable search control used by tables instead of introducing a separate stream-only search box.
-In the stream header, that control sits with the left-side stream actions and expands across the remaining header width, so filtering stays close to the aggregation toggle without squeezing into a tiny fixed field.
-When the field is open, a small trailing close button sits inside the input so you can collapse the expanded search state directly from the active field.
+When a stream advertises search capability in its `_details` descriptor, Studio reuses the same search control used by tables instead of introducing a separate stream-only search box.
+In the stream header, that control sits with the left-side stream actions and stays visibly available across the remaining header width on desktop, so filtering stays close to the aggregation toggle.
+A trailing clear button sits inside the input; on compact viewports the control may collapse to an icon when empty, while desktop keeps the field ready for immediate typing.
 Running a search swaps the event log over to the Streams `_search` endpoint, resets the visible list, and keeps infinite scroll paginating chronologically through filtered results instead of mixing searched and unsearched windows. When no filter is active, the stream view stays on the normal read endpoint so unfiltered browsing keeps the cheaper path.
 Incomplete fielded queries such as `metric:` stay local in the search box until they become valid Streams search syntax, and incomplete field-name prefixes such as `met` also stay local when they are clearly on the way to a field suggestion like `metric:`. Accepting a suggestion no longer leaks that partial prefix into the URL or `_search`, so Studio does not briefly filter the stream on half-written syntax while you are still composing a clause. When the local query is invalid, the search control shows the exact syntax problem directly under the field instead of failing silently, and typed fields such as numeric aggregates can explain the accepted value forms right in that inline error.
 The same search box also offers context-aware suggestions while you type. Opening the field now shows starter field clauses immediately, field-name prefixes complete into valid field clauses, incomplete fielded clauses suggest recent values from event rows already seen for that stream, and a completed clause followed by whitespace suggests boolean operators for building the next clause. Those value suggestions keep drawing from remembered rows for the active stream, so they remain useful even when the currently visible filtered result set is empty.
@@ -242,6 +249,7 @@ When AI creates a filter, the pill keeps the original request as local UI metada
 
 ## Global Row Content Search
 
+The table toolbar keeps the row-search input persistently visible on desktop with a contextual placeholder (`Search in {table}...`), leading icon, and `⌘F` shortcut so users can search the current table immediately without clicking a search icon first. Compact viewports may collapse the control to an icon when space is limited.
 Active-table search supports typed planning across columns, combining text matching with boolean, numeric, UUID, date, and time parsing.
 PostgreSQL adds broad built-in type coverage via cast-to-text fallback, while MySQL and SQLite prioritize efficient cheap/moderate predicates.
 
@@ -355,8 +363,28 @@ Strict mode can escalate warnings to thrown errors for debugging performance-sen
 ## Theming and Embedding Customization
 
 Embedded hosts can provide custom theme variables (object or CSS) while Studio supports explicit `light`, `dark`, and `match system` theme modes.
-Theme values are applied across Studio roots and portal surfaces at runtime, and the command palette can switch Studio between actual system color-scheme following and persistent local overrides without introducing a separate theme system. If media queries are unavailable, Studio falls back to the host document `dark` class.
+Every Studio header exposes a theme menu with Light, Dark, and System options, and the command palette keeps the matching Appearance controls. Both write through the same persisted `themeMode` preference so the choice survives reloads and applies across navigation, tables, editors, menus, dialogs, and portal surfaces. If media queries are unavailable, Studio falls back to the host document `dark` class.
 Theme root classes and variables are synchronized before paint, and supported browsers wrap explicit theme changes in a view transition, so switching appearance modes does not flash a partially updated mix of old and new tokens.
 Palette theme toggles stay interactive in browsers that expose the View Transition API, so `Match system theme` can be turned both on and off in place without closing the palette or getting stuck on the system setting.
 Shared buttons, inputs, filter pills, visualizer nodes, confirmation dialogs, staged-cell overlays, grid cells, compact pagination controls, and the Prisma navigation mark resolve readable dark-mode treatment from those theme tokens and assets, so toolbar controls, page pickers, inline filters, schema cards, prompts, staged edits, table values, and the Studio brand chrome stay visible on dark host surfaces.
 When Studio runs in a full-page shell whose document has no host-authored background, it also syncs the resolved theme to the document root (`color-scheme` plus Studio's background color), so overscroll areas and the space behind Studio's rounded corners match the active theme instead of staying white. Host pages that style their own `<html>`/`<body>` background are left untouched.
+
+## Host Header Slot
+
+Studio accepts an optional `headerEndContent` node that it renders at the end of every view's header, in a region separate from view-owned controls.
+Embedders that own the surface around Studio - connection selection, environment context, tenancy - can surface a single global control that stays visible and consistently placed across the table, SQL, schema and console views, without forking view components or building a competing header bar outside Studio.
+Studio renders the node as opaque content and never inspects it, and omits the region entirely when no host content is supplied.
+
+## Unsaved Change Reporting
+
+Studio reports its unsaved local edits - rows staged for insert and edits staged for update - to hosts through an optional `onPendingChangesChange` callback.
+Staged edits exist only in the browser until committed, so any host that can navigate away from a session, close it, or repoint it at a different database needs this signal to avoid silently discarding a user's work.
+The subscription is imperative and skipped entirely when no host is listening, so reporting never re-renders Studio while a user types, and the callback fires only when the summary changes and is zeroed on unmount.
+
+## Automatic Table Grouping
+
+Studio can group the navigation table list by the leading word that table names share, turning a flat list of hundreds of entries into expandable domains such as `Accounting`, `Crm` and `Product`.
+Groups are derived entirely from the schema's own names: there is no built-in list of prefixes, acronyms or domain vocabulary, and nothing has to be listed or mapped by hand, so the feature behaves the same for a project whose conventions Studio has never seen. Labels are shown exactly as the schema writes them, so `HRMEmployee` yields `HRM` and `HrmEmployee` yields `Hrm` without Studio deciding which is intended.
+It is a single boolean (`tableGrouping`), off by default. Tables whose prefix is not shared by at least one sibling are collected under `Other` rather than hidden, a schema with no repeated prefixes stays flat rather than growing a pointless wrapper, and searching temporarily returns the flat list so results are never buried in a collapsed group.
+Any group can be collapsed, including the one that owns the active table; navigating to a table re-opens that table's group so the selection stays findable.
+The `ppg-dev` demo turns the flag on and seeds detectable clusters (`billing_*`, `support_*`, `inventory_*` in `public`; `shipping_*` beside the existing shop tables in `test_app`) plus ungrouped tables, so expand/collapse, search, schema switching, URL selection, and light/dark themes can be exercised against the same ephemeral demo database used for every other Studio workflow.
