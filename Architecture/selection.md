@@ -81,6 +81,13 @@ For React Table row selection mapping, use:
 
 Consumers SHOULD NOT reimplement these conversions locally.
 
+## Row Selector Chrome
+
+- Row-selector body cells MUST render a visible checkbox affordance (`SelectRowCell` / `CheckboxTable`) so selected and unselected states are distinguishable without relying on row background alone.
+- The select-all header MUST render the same visible checkbox chrome (`SelectHeaderCell`), including an indeterminate state when only some rows are selected.
+- Pointer interaction for row selection remains owned by `DataGrid` cell/header handlers; checkbox visuals MUST NOT steal those gestures (`pointer-events-none` on the checkbox is allowed).
+- A plain primary click on an already-selected row-selector cell MUST deselect that row (checkbox toggle). `Shift`+click remains the additive/toggle multi-select path.
+
 ## DataGrid Integration Contract
 
 `DataGrid.tsx` MUST follow these rules:
