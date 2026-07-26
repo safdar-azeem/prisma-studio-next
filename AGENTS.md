@@ -2,7 +2,7 @@
 
 ## Scope
 
-These instructions apply to the `@prisma/studio-core` package.
+These instructions apply to the `prisma-studio-next` package.
 
 ## What This Repo Is
 
@@ -25,6 +25,7 @@ These instructions apply to the `@prisma/studio-core` package.
 - The app is pre-seeded at startup.
 - The demo database is ephemeral and resets when the demo process stops.
 - Seed data lives in `demo/ppg-dev/seed-database.ts` (`seedDatabase`). Add/adjust seed data when needed to reproduce scenarios.
+- The demo enables `tableGrouping` and seeds multi-prefix tables so automatic navigation grouping can be validated alongside the rest of Studio.
 
 ## Important Guardrails
 
