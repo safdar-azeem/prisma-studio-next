@@ -65,6 +65,8 @@ import {
 } from "../../cell/Cell";
 import { getCell } from "../../cell/get-cell";
 import { Link, RelationLink } from "../../cell/Link";
+import { SelectHeaderCell } from "../../cell/SelectHeaderCell";
+import { SelectRowCell } from "../../cell/SelectRowCell";
 import { WriteableCell } from "../../cell/WriteableCell";
 import { useRegisterCommandPaletteActions } from "../../CommandPalette";
 import { type TableUiState, useStudio } from "../../context";
@@ -973,7 +975,13 @@ export function ActiveTableView(_props: ViewProps) {
         isInsertingDisabled: isInserting > 0,
         onDiscardStagedChanges: () => setDiscardDialogOpen(true),
         onFocusFilterWithAi: focusAiPaletteFilter,
-        onFocusSearch: rowSearch.openRowSearch,
+        onFocusSearch() {
+          rowSearch.openRowSearch();
+          requestAnimationFrame(() => {
+            rowSearch.rowSearchInputRef.current?.focus();
+            rowSearch.rowSearchInputRef.current?.select();
+          });
+        },
         onGoToNextPage() {
           if (hasStagedChanges) {
             triggerDiscardButtonWiggle();
@@ -1022,6 +1030,7 @@ export function ActiveTableView(_props: ViewProps) {
       newStagedRow,
       reload,
       rowSearch.openRowSearch,
+      rowSearch.rowSearchInputRef,
       rowSearch.runRowSearch,
       totalStagedRowCount,
       setPaginationState,
@@ -1154,6 +1163,29 @@ export function ActiveTableView(_props: ViewProps) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        supportsFullTableSearch &&
+        event.key.toLowerCase() === "f" &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey
+      ) {
+        if (
+          document.querySelector(
+            '[role="dialog"]:not([data-studio-cell-editor="true"])',
+          )
+        ) {
+          return;
+        }
+
+        event.preventDefault();
+        rowSearch.openRowSearch();
+        requestAnimationFrame(() => {
+          rowSearch.rowSearchInputRef.current?.focus();
+          rowSearch.rowSearchInputRef.current?.select();
+        });
+        return;
+      }
+
       if (activeEditorCellKey) {
         return;
       }
@@ -1266,9 +1298,12 @@ export function ActiveTableView(_props: ViewProps) {
     handleFocusedCellChange,
     openFocusedCellEditor,
     resolvedFocusedCell,
+    rowSearch.openRowSearch,
+    rowSearch.rowSearchInputRef,
     setGridSelectionState,
     setRowSelectionState,
     stagedRows.length,
+    supportsFullTableSearch,
   ]);
 
   function canWriteToCell(params: {
@@ -1546,15 +1581,27 @@ export function ActiveTableView(_props: ViewProps) {
       size: 35,
       minSize: 35,
       header({ table }) {
-        void table;
         return (props: Omit<CellProps, "children" | "ref">) => {
-          return <TableHead {...props} aria-label="Row selection spacer" />;
+          return (
+            <TableHead
+              {...props}
+              aria-label="Select all rows"
+              className={cn(props.className, "p-0")}
+            >
+              <div className="flex h-(--studio-cell-height) w-full items-center justify-center">
+                <SelectHeaderCell readonly={readonly} table={table} />
+              </div>
+            </TableHead>
+          );
         };
       },
       cell({ row }) {
-        void row;
         return (props: Omit<CellProps, "children" | "ref">) => {
-          return <Cell data-select="true" {...props} />;
+          return (
+            <Cell data-select="true" {...props}>
+              <SelectRowCell readonly={readonly} row={row} />
+            </Cell>
+          );
         };
       },
     },
@@ -1612,7 +1659,9 @@ export function ActiveTableView(_props: ViewProps) {
         <div className="flex min-w-0 items-center gap-2">
           <ExpandableSearchControl
             disabled={hasStagedChanges}
+            expandedWidthClassName="w-80"
             onBlockedInteraction={triggerDiscardButtonWiggle}
+            placeholder={`Search in ${activeTable.name}...`}
             rowSearch={rowSearch}
             supportsSearch={supportsFullTableSearch}
           />
