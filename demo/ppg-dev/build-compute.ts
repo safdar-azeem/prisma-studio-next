@@ -95,6 +95,15 @@ for (const output of clientBuild.outputs) {
   assetEntries.push([name, base64, contentTypeForExt(extname(output.path))]);
 }
 
+const faviconPath = join(studioRoot, "favicon.ico");
+
+if (existsSync(faviconPath)) {
+  const faviconBase64 = Buffer.from(
+    await Bun.file(faviconPath).arrayBuffer(),
+  ).toString("base64");
+  assetEntries.push(["/favicon.ico", faviconBase64, "image/x-icon"]);
+}
+
 console.log(`[build] Client JS: ${(appScript.length / 1024).toFixed(1)} KB`);
 
 if (assetEntries.length > 0) {
@@ -207,6 +216,7 @@ function contentTypeForExt(ext: string): string {
   const types: Record<string, string> = {
     ".css": "text/css; charset=utf-8",
     ".html": "text/html; charset=utf-8",
+    ".ico": "image/x-icon",
     ".js": "application/javascript; charset=utf-8",
     ".json": "application/json; charset=utf-8",
     ".svg": "image/svg+xml; charset=utf-8",
