@@ -57,9 +57,27 @@ interface StudioMockValue {
   hasDatabase: boolean;
   isDarkMode: boolean;
   hasQueryInsights: boolean;
+  isTableGroupingEnabled: boolean;
   navigationWidth: number;
   setNavigationWidth: (width: number) => void;
 }
+
+const DEMO_PUBLIC_TABLES = [
+  "all_data_types",
+  "billing_accounts",
+  "billing_invoices",
+  "billing_payments",
+  "feature_flags",
+  "incidents",
+  "inventory_items",
+  "inventory_movements",
+  "inventory_warehouses",
+  "organizations",
+  "support_agents",
+  "support_comments",
+  "support_tickets",
+  "team_members",
+] as const;
 
 const useNavigationMock = vi.fn<() => NavigationMockValue>();
 const useIntrospectionMock = vi.fn<() => IntrospectionMockValue>();
@@ -96,35 +114,53 @@ vi.mock("../hooks/use-navigation-table-list", () => ({
     searchTerm: string;
   }) => {
     const allTables = [
-      {
-        id: "public.all_data_types",
-        qualifiedName: "public.all_data_types",
+      ...DEMO_PUBLIC_TABLES.map((table) => ({
+        id: `public.${table}`,
+        qualifiedName: `public.${table}`,
         schema: "public",
-        table: "all_data_types",
+        table,
+      })),
+      {
+        id: "test_app.customers",
+        qualifiedName: "test_app.customers",
+        schema: "test_app",
+        table: "customers",
       },
       {
-        id: "public.feature_flags",
-        qualifiedName: "public.feature_flags",
-        schema: "public",
-        table: "feature_flags",
+        id: "test_app.order_items",
+        qualifiedName: "test_app.order_items",
+        schema: "test_app",
+        table: "order_items",
       },
       {
-        id: "public.incidents",
-        qualifiedName: "public.incidents",
-        schema: "public",
-        table: "incidents",
+        id: "test_app.orders",
+        qualifiedName: "test_app.orders",
+        schema: "test_app",
+        table: "orders",
       },
       {
-        id: "public.organizations",
-        qualifiedName: "public.organizations",
-        schema: "public",
-        table: "organizations",
+        id: "test_app.products",
+        qualifiedName: "test_app.products",
+        schema: "test_app",
+        table: "products",
       },
       {
-        id: "public.team_members",
-        qualifiedName: "public.team_members",
-        schema: "public",
-        table: "team_members",
+        id: "test_app.shipping_carriers",
+        qualifiedName: "test_app.shipping_carriers",
+        schema: "test_app",
+        table: "shipping_carriers",
+      },
+      {
+        id: "test_app.shipping_packages",
+        qualifiedName: "test_app.shipping_packages",
+        schema: "test_app",
+        table: "shipping_packages",
+      },
+      {
+        id: "test_app.shipping_shipments",
+        qualifiedName: "test_app.shipping_shipments",
+        schema: "test_app",
+        table: "shipping_shipments",
       },
     ];
     const term = searchTerm.trim().toLowerCase();
@@ -253,13 +289,37 @@ function pointerEvent(type: string, options: { clientX: number }) {
   });
 }
 
-function getSearchBlock(
-  container: HTMLElement,
-  blockKey: "streams" | "tables",
-) {
+function getSearchBlock(container: HTMLElement, blockKey: "tables") {
   return container.querySelector<HTMLElement>(
     `[data-testid="navigation-search-block-${blockKey}"]`,
   );
+}
+
+function getSection(container: HTMLElement, sectionKey: string) {
+  return container.querySelector<HTMLElement>(
+    `[data-testid="navigation-section-${sectionKey}"]`,
+  );
+}
+
+function expandSection(container: HTMLElement, sectionKey: string) {
+  const section = getSection(container, sectionKey);
+  const toggle = section?.querySelector<HTMLButtonElement>(
+    `button[aria-controls="navigation-${sectionKey}-items"]`,
+  );
+
+  if (!toggle) {
+    throw new Error(`Expected ${sectionKey} section toggle`);
+  }
+
+  if (toggle.getAttribute("aria-expanded") === "true") {
+    return section;
+  }
+
+  act(() => {
+    click(toggle);
+  });
+
+  return section;
 }
 
 describe("Navigation", () => {
@@ -275,6 +335,7 @@ describe("Navigation", () => {
       hasDatabase: true,
       hasQueryInsights: false,
       isDarkMode,
+      isTableGroupingEnabled: false,
       navigationWidth: 192,
       setNavigationWidth: setNavigationWidthMock,
     }));
@@ -300,27 +361,46 @@ describe("Navigation", () => {
         schemas: {
           public: {
             name: "public",
+            tables: Object.fromEntries(
+              DEMO_PUBLIC_TABLES.map((table) => [
+                table,
+                {
+                  columns: {},
+                  name: table,
+                  schema: "public",
+                },
+              ]),
+            ),
+          },
+          test_app: {
+            name: "test_app",
             tables: {
-              all_data_types: {
+              customers: {
                 columns: {},
-                name: "all_data_types",
-                schema: "public",
+                name: "customers",
+                schema: "test_app",
               },
-              feature_flags: {
+              order_items: {
                 columns: {},
-                name: "feature_flags",
-                schema: "public",
+                name: "order_items",
+                schema: "test_app",
               },
-              incidents: { columns: {}, name: "incidents", schema: "public" },
-              organizations: {
+              orders: { columns: {}, name: "orders", schema: "test_app" },
+              products: { columns: {}, name: "products", schema: "test_app" },
+              shipping_carriers: {
                 columns: {},
-                name: "organizations",
-                schema: "public",
+                name: "shipping_carriers",
+                schema: "test_app",
               },
-              team_members: {
+              shipping_packages: {
                 columns: {},
-                name: "team_members",
-                schema: "public",
+                name: "shipping_packages",
+                schema: "test_app",
+              },
+              shipping_shipments: {
+                columns: {},
+                name: "shipping_shipments",
+                schema: "test_app",
               },
             },
           },
@@ -440,6 +520,7 @@ describe("Navigation", () => {
       hasDatabase: false,
       hasQueryInsights: false,
       isDarkMode,
+      isTableGroupingEnabled: false,
       navigationWidth: 192,
       setNavigationWidth: setNavigationWidthMock,
     }));
@@ -495,6 +576,8 @@ describe("Navigation", () => {
       withoutQueriesRoot.render(<Navigation />);
     });
 
+    expandSection(withoutQueriesContainer, "utilities");
+
     expect(withoutQueriesContainer.textContent).toContain("Visualizer");
     expect(withoutQueriesContainer.textContent).not.toContain("Queries");
 
@@ -507,6 +590,7 @@ describe("Navigation", () => {
       hasDatabase: true,
       hasQueryInsights: true,
       isDarkMode,
+      isTableGroupingEnabled: false,
       navigationWidth: 192,
       setNavigationWidth: setNavigationWidthMock,
     }));
@@ -537,7 +621,7 @@ describe("Navigation", () => {
 
     const studioLinks = Array.from(
       container.querySelectorAll<HTMLAnchorElement>(
-        'nav[aria-label="Studio"] a',
+        'nav[aria-label="Utilities"] a',
       ),
     ).map((link) => link.textContent?.trim());
 
@@ -570,6 +654,8 @@ describe("Navigation", () => {
       withoutHistoryRoot.render(<Navigation />);
     });
 
+    expandSection(withoutHistoryContainer, "utilities");
+
     expect(withoutHistoryContainer.textContent).not.toContain("Migrations");
 
     act(() => {
@@ -586,6 +672,8 @@ describe("Navigation", () => {
     act(() => {
       root.render(<Navigation />);
     });
+
+    expandSection(container, "utilities");
 
     const migrationsLink = container.querySelector(
       '[data-testid="navigation-migrations-item"]',
@@ -607,6 +695,7 @@ describe("Navigation", () => {
       hasDatabase: true,
       hasQueryInsights: true,
       isDarkMode,
+      isTableGroupingEnabled: false,
       navigationWidth: 192,
       setNavigationWidth: setNavigationWidthMock,
     }));
@@ -638,7 +727,7 @@ describe("Navigation", () => {
     const studioLinksByText = new Map(
       Array.from(
         container.querySelectorAll<HTMLAnchorElement>(
-          'nav[aria-label="Studio"] a',
+          'nav[aria-label="Utilities"] a',
         ),
       ).map((link) => [link.textContent?.trim(), link.getAttribute("href")]),
     );
@@ -662,7 +751,7 @@ describe("Navigation", () => {
     container.remove();
   });
 
-  it("closes table search on blur when the search input is empty", () => {
+  it("keeps the table search input visible and deactivates keyboard mode on blur", () => {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -671,23 +760,26 @@ describe("Navigation", () => {
       root.render(<Navigation />);
     });
 
-    const searchIcon = container.querySelector(
-      'button[aria-label="Search tables"]',
-    );
     const tablesBlock = getSearchBlock(container, "tables");
     const searchInput = container.querySelector<HTMLInputElement>(
       'input[aria-label="Search tables"]',
     );
+    const refreshButton = container.querySelector(
+      'button[aria-label="Refresh tables"]',
+    );
 
-    expect(searchIcon).not.toBeNull();
     expect(tablesBlock?.getAttribute("data-search-open")).toBe("false");
     expect(searchInput).not.toBeNull();
-    if (!searchIcon || !searchInput || !tablesBlock) {
+    expect(refreshButton).not.toBeNull();
+    expect(
+      container.querySelector('button[aria-label="Search tables"]'),
+    ).toBeNull();
+    if (!searchInput || !tablesBlock) {
       throw new Error("Expected search controls to be rendered");
     }
 
     act(() => {
-      click(searchIcon);
+      searchInput.focus();
     });
 
     expect(tablesBlock.getAttribute("data-search-open")).toBe("true");
@@ -697,6 +789,9 @@ describe("Navigation", () => {
     });
 
     expect(tablesBlock.getAttribute("data-search-open")).toBe("false");
+    expect(
+      container.querySelector('input[aria-label="Search tables"]'),
+    ).not.toBeNull();
 
     act(() => {
       root.unmount();
@@ -778,7 +873,7 @@ describe("Navigation", () => {
     container.remove();
   });
 
-  it("keeps table search open on blur when the search input has a value", () => {
+  it("preserves a table search term after blur while deactivating keyboard mode", () => {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -787,28 +882,19 @@ describe("Navigation", () => {
       root.render(<Navigation />);
     });
 
-    const searchIcon = container.querySelector(
-      'button[aria-label="Search tables"]',
-    );
     const tablesBlock = getSearchBlock(container, "tables");
     const searchInput = container.querySelector<HTMLInputElement>(
       'input[aria-label="Search tables"]',
     );
 
-    expect(searchIcon).not.toBeNull();
     expect(tablesBlock).not.toBeNull();
     expect(searchInput).not.toBeNull();
-    if (!searchIcon || !searchInput || !tablesBlock) {
+    if (!searchInput || !tablesBlock) {
       throw new Error("Expected search controls to be rendered");
     }
 
     act(() => {
-      click(searchIcon);
-    });
-
-    expect(tablesBlock.getAttribute("data-search-open")).toBe("true");
-
-    act(() => {
+      searchInput.focus();
       inputText(searchInput, "inc");
     });
 
@@ -818,7 +904,9 @@ describe("Navigation", () => {
       blur(searchInput);
     });
 
-    expect(tablesBlock.getAttribute("data-search-open")).toBe("true");
+    expect(tablesBlock.getAttribute("data-search-open")).toBe("false");
+    expect(searchInput.value).toBe("inc");
+    expect(tablesBlock.textContent).toContain("incidents");
 
     act(() => {
       root.unmount();
@@ -826,7 +914,7 @@ describe("Navigation", () => {
     container.remove();
   });
 
-  it("renders a Streams section beneath the Tables list", () => {
+  it("renders a collapsed Streams section beneath the Tables list", () => {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -835,17 +923,20 @@ describe("Navigation", () => {
       root.render(<Navigation />);
     });
 
-    const headings = [...container.querySelectorAll("h2")].map((heading) =>
-      heading.textContent?.trim(),
-    );
+    const tablesSection = getSection(container, "tables");
+    const streamsSection = getSection(container, "streams");
 
-    expect(headings.indexOf("Tables")).toBeGreaterThan(-1);
-    expect(headings.indexOf("Streams")).toBeGreaterThan(
-      headings.indexOf("Tables"),
-    );
+    expect(tablesSection).not.toBeNull();
+    expect(streamsSection).not.toBeNull();
+    expect(streamsSection?.getAttribute("data-expanded")).toBe("false");
+    expect(container.querySelector('nav[aria-label="Streams"]')).toBeNull();
+    expect(container.querySelector('input[aria-label="Search streams"]')).toBeNull();
+
+    expandSection(container, "streams");
 
     const streamsNav = container.querySelector('nav[aria-label="Streams"]');
 
+    expect(streamsSection?.getAttribute("data-expanded")).toBe("true");
     expect(streamsNav).not.toBeNull();
     expect(streamsNav?.textContent).toContain("audit-log");
     expect(streamsNav?.textContent).toContain("prisma-wal");
@@ -877,8 +968,13 @@ describe("Navigation", () => {
       heading.textContent?.trim(),
     );
 
-    expect(headings).toContain("Tables");
-    expect(headings).not.toContain("Streams");
+    expect(headings.some((heading) => heading?.startsWith("Tables"))).toBe(
+      true,
+    );
+    expect(headings.some((heading) => heading?.startsWith("Streams"))).toBe(
+      false,
+    );
+    expect(getSection(container, "streams")).toBeNull();
     expect(container.querySelector('nav[aria-label="Streams"]')).toBeNull();
 
     act(() => {
@@ -929,7 +1025,7 @@ describe("Navigation", () => {
     container.remove();
   });
 
-  it("supports the same inline search flow for streams as for tables", () => {
+  it("keeps Streams collapsed by default and expands when the user opens the section", () => {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -938,43 +1034,56 @@ describe("Navigation", () => {
       root.render(<Navigation />);
     });
 
-    const searchIcon = container.querySelector(
-      'button[aria-label="Search streams"]',
-    );
-    const streamsBlock = getSearchBlock(container, "streams");
-    const searchInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Search streams"]',
-    );
+    const streamsSection = getSection(container, "streams");
+    expect(streamsSection?.getAttribute("data-expanded")).toBe("false");
+    expect(
+      container.querySelector('button[aria-label="Refresh streams"]'),
+    ).toBeNull();
 
-    expect(searchIcon).not.toBeNull();
-    expect(streamsBlock?.getAttribute("data-search-open")).toBe("false");
-    expect(searchInput).not.toBeNull();
-    if (!searchIcon || !searchInput || !streamsBlock) {
-      throw new Error("Expected stream search controls to be rendered");
-    }
+    expandSection(container, "streams");
 
-    act(() => {
-      click(searchIcon);
-      inputText(searchInput, "prisma");
-    });
-
-    expect(streamsBlock.getAttribute("data-search-open")).toBe("true");
-    const visibleStreamLinks = Array.from(
-      streamsBlock.querySelectorAll("a"),
-      (link) => link.textContent?.trim() ?? "",
-    );
-    expect(visibleStreamLinks).toContain("prisma-wal");
-    expect(visibleStreamLinks).not.toContain("audit-log");
+    expect(streamsSection?.getAttribute("data-expanded")).toBe("true");
+    expect(
+      container.querySelector('button[aria-label="Refresh streams"]'),
+    ).not.toBeNull();
+    expect(container.querySelector('input[aria-label="Search streams"]')).toBeNull();
 
     act(() => {
-      keyDown(searchInput, "Enter");
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("expands Streams automatically when the stream view is active", () => {
+    useNavigationMock.mockReturnValue({
+      createUrl(values: Record<string, string>) {
+        return `#${Object.entries(values)
+          .map(([key, value]) => `${key}=${value}`)
+          .join("&")}`;
+      },
+      metadata: {
+        activeTable: { name: "organizations", schema: "public" },
+        isFetching: false,
+      },
+      schemaParam: "public",
+      setSchemaParam: vi.fn(() => Promise.resolve(new URLSearchParams())),
+      setTableParam: vi.fn(() => Promise.resolve(new URLSearchParams())),
+      streamParam: "prisma-wal",
+      viewParam: "stream",
     });
 
-    expect(window.location.hash).toBe(
-      "#streamParam=prisma-wal&viewParam=stream",
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(<Navigation />);
+    });
+
+    expect(getSection(container, "streams")?.getAttribute("data-expanded")).toBe(
+      "true",
     );
-    expect(streamsBlock.getAttribute("data-search-open")).toBe("false");
-    expect(document.activeElement).not.toBe(searchInput);
+    expect(container.querySelector('nav[aria-label="Streams"]')).not.toBeNull();
 
     act(() => {
       root.unmount();
@@ -1015,7 +1124,7 @@ describe("Navigation", () => {
     container.remove();
   });
 
-  it("refreshes streams from the header action without opening search", () => {
+  it("refreshes streams from the expanded section header", () => {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -1023,6 +1132,8 @@ describe("Navigation", () => {
     act(() => {
       root.render(<Navigation />);
     });
+
+    expandSection(container, "streams");
 
     const refreshButton = container.querySelector(
       'button[aria-label="Refresh streams"]',
@@ -1038,9 +1149,56 @@ describe("Navigation", () => {
     });
 
     expect(refetchStreamsMock).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("renders the table search field permanently below the Utilities section", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(<Navigation />);
+    });
+
+    const schemaTrigger = container.querySelector('button[aria-label="Schema"]');
+    const tableSearch = container.querySelector(
+      '[data-testid="navigation-table-search"]',
+    );
+    const searchInput = tableSearch?.querySelector("input");
+    const utilitiesSection = getSection(container, "utilities");
+    const tablesSection = getSection(container, "tables");
+
+    expect(schemaTrigger).not.toBeNull();
+    expect(tableSearch).not.toBeNull();
+    expect(searchInput?.getAttribute("placeholder")).toBe("Search tables");
+    expect(searchInput?.className).toContain("w-full");
+    expect(searchInput?.className).toContain("pl-7");
+    expect(container.textContent).toContain("⌘K");
+    expect(container.textContent).toMatch(/Tables\s*\(\d+\)/);
+    expect(utilitiesSection?.getAttribute("data-expanded")).toBe("false");
     expect(
-      getSearchBlock(container, "streams")?.getAttribute("data-search-open"),
-    ).toBe("false");
+      schemaTrigger &&
+        utilitiesSection &&
+        schemaTrigger.compareDocumentPosition(utilitiesSection) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      utilitiesSection &&
+        tableSearch &&
+        utilitiesSection.compareDocumentPosition(tableSearch) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      tableSearch &&
+        tablesSection &&
+        tableSearch.compareDocumentPosition(tablesSection) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     act(() => {
       root.unmount();
@@ -1048,7 +1206,7 @@ describe("Navigation", () => {
     container.remove();
   });
 
-  it("uses transform-only animation classes for the table search wrapper", () => {
+  it("clears and blurs table search on Escape", () => {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -1057,57 +1215,29 @@ describe("Navigation", () => {
       root.render(<Navigation />);
     });
 
-    const wrapper = container.querySelector(
-      '[data-testid="navigation-search-input-wrapper-tables"]',
-    );
-
-    expect(wrapper).not.toBeNull();
-    expect(wrapper?.className).toContain("transition-[opacity,transform]");
-    expect(wrapper?.className).not.toContain(
-      "transition-[opacity,width,transform]",
-    );
-
-    act(() => {
-      root.unmount();
-    });
-    container.remove();
-  });
-
-  it("closes and blurs table search on Escape", () => {
-    const container = document.createElement("div");
-    document.body.appendChild(container);
-    const root = createRoot(container);
-
-    act(() => {
-      root.render(<Navigation />);
-    });
-
-    const searchIcon = container.querySelector(
-      'button[aria-label="Search tables"]',
-    );
     const tablesBlock = getSearchBlock(container, "tables");
     const searchInput = container.querySelector<HTMLInputElement>(
       'input[aria-label="Search tables"]',
     );
 
-    expect(searchIcon).not.toBeNull();
     expect(tablesBlock).not.toBeNull();
     expect(searchInput).not.toBeNull();
-    if (!searchIcon || !searchInput || !tablesBlock) {
+    if (!searchInput || !tablesBlock) {
       throw new Error("Expected search controls to be rendered");
     }
 
     act(() => {
-      click(searchIcon);
+      searchInput.focus();
+      inputText(searchInput, "team");
     });
     expect(tablesBlock.getAttribute("data-search-open")).toBe("true");
 
     act(() => {
-      searchInput.focus();
       keyDown(searchInput, "Escape");
     });
 
     expect(tablesBlock.getAttribute("data-search-open")).toBe("false");
+    expect(searchInput.value).toBe("");
     expect(document.activeElement).not.toBe(searchInput);
 
     act(() => {
@@ -1125,22 +1255,18 @@ describe("Navigation", () => {
       root.render(<Navigation />);
     });
 
-    const searchIcon = container.querySelector(
-      'button[aria-label="Search tables"]',
-    );
     const searchInput = container.querySelector<HTMLInputElement>(
       'input[aria-label="Search tables"]',
     );
 
-    expect(searchIcon).not.toBeNull();
     expect(searchInput).not.toBeNull();
-    if (!searchIcon || !searchInput) {
+    if (!searchInput) {
       throw new Error("Expected search controls to be rendered");
     }
 
     act(() => {
-      click(searchIcon);
-      inputText(searchInput, "a");
+      searchInput.focus();
+      inputText(searchInput, "support");
     });
 
     act(() => {
@@ -1150,7 +1276,7 @@ describe("Navigation", () => {
     let highlightedTable = container.querySelector(
       '[data-search-highlighted="true"]',
     );
-    expect(highlightedTable?.textContent).toContain("team_members");
+    expect(highlightedTable?.textContent).toContain("support_comments");
 
     act(() => {
       keyDown(searchInput, "ArrowUp");
@@ -1159,7 +1285,7 @@ describe("Navigation", () => {
     highlightedTable = container.querySelector(
       '[data-search-highlighted="true"]',
     );
-    expect(highlightedTable?.textContent).toContain("organizations");
+    expect(highlightedTable?.textContent).toContain("support_agents");
 
     act(() => {
       keyDown(searchInput, "ArrowDown");
@@ -1170,7 +1296,7 @@ describe("Navigation", () => {
     });
 
     expect(window.location.hash).toBe(
-      "#schemaParam=public&tableParam=team_members&viewParam=table",
+      "#schemaParam=public&tableParam=support_comments&viewParam=table",
     );
     expect(
       getSearchBlock(container, "tables")?.getAttribute("data-search-open"),
@@ -1178,7 +1304,7 @@ describe("Navigation", () => {
     expect(document.activeElement).not.toBe(searchInput);
     expect(uiStateValues.get(TABLE_GRID_FOCUS_REQUEST_UI_STATE_KEY)).toEqual({
       requestId: 1,
-      tableId: "public.team_members",
+      tableId: "public.support_comments",
     });
 
     act(() => {
@@ -1187,7 +1313,7 @@ describe("Navigation", () => {
     container.remove();
   });
 
-  it("closes table search and requests grid focus on mouse selection", () => {
+  it("clears table search and requests grid focus on mouse selection", () => {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -1196,21 +1322,17 @@ describe("Navigation", () => {
       root.render(<Navigation />);
     });
 
-    const searchIcon = container.querySelector(
-      'button[aria-label="Search tables"]',
-    );
     const searchInput = container.querySelector<HTMLInputElement>(
       'input[aria-label="Search tables"]',
     );
 
-    expect(searchIcon).not.toBeNull();
     expect(searchInput).not.toBeNull();
-    if (!searchIcon || !searchInput) {
+    if (!searchInput) {
       throw new Error("Expected search controls to be rendered");
     }
 
     act(() => {
-      click(searchIcon);
+      searchInput.focus();
       inputText(searchInput, "team");
     });
 
@@ -1232,6 +1354,7 @@ describe("Navigation", () => {
     expect(
       getSearchBlock(container, "tables")?.getAttribute("data-search-open"),
     ).toBe("false");
+    expect(searchInput.value).toBe("");
     expect(document.activeElement).not.toBe(searchInput);
     expect(uiStateValues.get(TABLE_GRID_FOCUS_REQUEST_UI_STATE_KEY)).toEqual({
       requestId: 1,
@@ -1281,6 +1404,238 @@ describe("Navigation", () => {
     });
 
     expect(setNavigationWidthMock).toHaveBeenCalledWith(320);
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("groups demo tables by detected prefixes when tableGrouping is enabled", () => {
+    useStudioMock.mockImplementation(() => ({
+      hasDatabase: true,
+      hasQueryInsights: false,
+      isDarkMode,
+      isTableGroupingEnabled: true,
+      navigationWidth: 192,
+      setNavigationWidth: setNavigationWidthMock,
+    }));
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(<Navigation />);
+    });
+
+    const groupHeaders = Array.from(
+      container.querySelectorAll<HTMLElement>('[aria-controls^="group:"]'),
+    );
+    const groupLabels = groupHeaders.map(
+      (element) => element.textContent ?? "",
+    );
+
+    expect(groupLabels.some((label) => label.includes("Billing"))).toBe(true);
+    expect(groupLabels.some((label) => label.includes("Inventory"))).toBe(true);
+    expect(groupLabels.some((label) => label.includes("Support"))).toBe(true);
+    expect(groupLabels.some((label) => label.includes("Other"))).toBe(true);
+
+    // Expanded by default: domain tables and ungrouped tables remain reachable.
+    expect(container.textContent).toContain("billing_invoices");
+    expect(container.textContent).toContain("support_tickets");
+    expect(container.textContent).toContain("inventory_items");
+    expect(container.textContent).toContain("organizations");
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("keeps a flat table list when tableGrouping is disabled", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(<Navigation />);
+    });
+
+    expect(
+      container.querySelector('[aria-controls^="group:"]'),
+    ).toBeNull();
+    expect(container.textContent).toContain("billing_accounts");
+    expect(container.textContent).toContain("organizations");
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("collapses and expands detected groups including the active table's group", () => {
+    useStudioMock.mockImplementation(() => ({
+      hasDatabase: true,
+      hasQueryInsights: false,
+      isDarkMode,
+      isTableGroupingEnabled: true,
+      navigationWidth: 192,
+      setNavigationWidth: setNavigationWidthMock,
+    }));
+    useNavigationMock.mockReturnValue({
+      createUrl(values: Record<string, string>) {
+        return `#${Object.entries(values)
+          .map(([key, value]) => `${key}=${value}`)
+          .join("&")}`;
+      },
+      metadata: {
+        activeTable: { name: "billing_invoices", schema: "public" },
+        isFetching: false,
+      },
+      schemaParam: "public",
+      setSchemaParam: vi.fn(() => Promise.resolve(new URLSearchParams())),
+      setTableParam: vi.fn(() => Promise.resolve(new URLSearchParams())),
+      streamParam: null,
+      viewParam: "table",
+    });
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(<Navigation />);
+    });
+
+    const supportGroup = Array.from(
+      container.querySelectorAll<HTMLElement>('[aria-controls^="group:"]'),
+    ).find((element) => element.textContent?.includes("Support"));
+
+    if (!supportGroup) {
+      throw new Error("Expected Support group header");
+    }
+
+    expect(container.textContent).toContain("support_tickets");
+
+    act(() => {
+      click(supportGroup);
+    });
+
+    expect(supportGroup.getAttribute("aria-expanded")).toBe("false");
+    expect(container.textContent).not.toContain("support_tickets");
+    expect(container.textContent).toContain("billing_invoices");
+
+    const billingGroup = Array.from(
+      container.querySelectorAll<HTMLElement>('[aria-controls^="group:"]'),
+    ).find((element) => element.textContent?.includes("Billing"));
+
+    if (!billingGroup) {
+      throw new Error("Expected Billing group header");
+    }
+
+    act(() => {
+      click(billingGroup);
+    });
+
+    expect(billingGroup.getAttribute("aria-expanded")).toBe("false");
+    expect(container.textContent).not.toContain("billing_invoices");
+
+    act(() => {
+      click(billingGroup);
+    });
+
+    expect(billingGroup.getAttribute("aria-expanded")).toBe("true");
+    expect(container.textContent).toContain("billing_invoices");
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("returns a flat filtered list while searching across grouped tables", () => {
+    useStudioMock.mockImplementation(() => ({
+      hasDatabase: true,
+      hasQueryInsights: false,
+      isDarkMode,
+      isTableGroupingEnabled: true,
+      navigationWidth: 192,
+      setNavigationWidth: setNavigationWidthMock,
+    }));
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(<Navigation />);
+    });
+
+    const searchInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Search tables"]',
+    );
+
+    if (!searchInput) {
+      throw new Error("Expected search controls to be rendered");
+    }
+
+    act(() => {
+      inputText(searchInput, "billing");
+    });
+
+    expect(
+      container.querySelector('[aria-controls^="group:"]'),
+    ).toBeNull();
+    expect(container.textContent).toContain("billing_accounts");
+    expect(container.textContent).toContain("billing_invoices");
+    expect(container.textContent).toContain("billing_payments");
+    expect(container.textContent).not.toContain("support_tickets");
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("groups tables in test_app after switching schemas", () => {
+    useStudioMock.mockImplementation(() => ({
+      hasDatabase: true,
+      hasQueryInsights: false,
+      isDarkMode,
+      isTableGroupingEnabled: true,
+      navigationWidth: 192,
+      setNavigationWidth: setNavigationWidthMock,
+    }));
+    useNavigationMock.mockReturnValue({
+      createUrl(values: Record<string, string>) {
+        return `#${Object.entries(values)
+          .map(([key, value]) => `${key}=${value}`)
+          .join("&")}`;
+      },
+      metadata: {
+        activeTable: { name: "shipping_shipments", schema: "test_app" },
+        isFetching: false,
+      },
+      schemaParam: "test_app",
+      setSchemaParam: vi.fn(() => Promise.resolve(new URLSearchParams())),
+      setTableParam: vi.fn(() => Promise.resolve(new URLSearchParams())),
+      streamParam: null,
+      viewParam: "table",
+    });
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(<Navigation />);
+    });
+
+    expect(container.textContent).toContain("Shipping");
+    expect(container.textContent).toContain("shipping_carriers");
+    expect(container.textContent).toContain("customers");
+    expect(container.textContent).toContain("Other");
 
     act(() => {
       root.unmount();
