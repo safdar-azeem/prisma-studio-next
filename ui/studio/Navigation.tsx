@@ -460,8 +460,14 @@ export function Navigation({ className }: NavigationProps) {
     table: (typeof tables)[number],
     index: number,
   ) => {
+    // `index` is -1 for grouped rendering, which has no flat-list position.
+    // Without the `index >= 0` guard that sentinel compares equal to the
+    // "nothing highlighted" state of `highlightedTableIndex`, and every
+    // grouped row highlights at once the moment search opens.
     const isHighlighted =
-      tableSearchUiState.isOpen && index === highlightedTableIndex;
+      tableSearchUiState.isOpen &&
+      index >= 0 &&
+      index === highlightedTableIndex;
     const isCurrentTable =
       activeTable?.schema === table.schema &&
       activeTable?.name === table.table &&
@@ -475,7 +481,7 @@ export function Navigation({ className }: NavigationProps) {
         isActive={tableSearchUiState.isOpen ? isHighlighted : isCurrentTable}
         className={navigationItemClasses}
         onMouseEnter={() => {
-          if (!tableSearchUiState.isOpen) {
+          if (!tableSearchUiState.isOpen || index < 0) {
             return;
           }
 
