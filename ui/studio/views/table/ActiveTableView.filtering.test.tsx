@@ -2468,8 +2468,11 @@ describe("ActiveTableView filtering", () => {
       );
       const globalSearchButton =
         view.container.querySelector<HTMLButtonElement>(
-          'button[aria-label="Global search"]',
+          'button[aria-label="Open search"]',
         );
+      const rowSearchInput = view.container.querySelector<HTMLInputElement>(
+        'input[aria-label="Search in users"]',
+      );
       const sortButton = view.container.querySelector<HTMLButtonElement>(
         'button[aria-label="Sort ascending"]',
       );
@@ -2483,9 +2486,12 @@ describe("ActiveTableView filtering", () => {
       expect(discardButton).toBeDefined();
       expect(addFilterButton?.getAttribute("aria-disabled")).toBe("true");
       expect(globalSearchButton?.getAttribute("aria-disabled")).toBe("true");
+      expect(rowSearchInput?.getAttribute("aria-disabled")).toBe("true");
+      expect(rowSearchInput?.readOnly).toBe(true);
       expect(sortButton?.getAttribute("aria-disabled")).toBe("true");
       expect(nextPageButton?.getAttribute("aria-disabled")).toBe("true");
-      expect(rowSearchShell?.dataset.rowSearchOpen).toBe("false");
+      // Desktop keeps the field visible while staged edits block interaction.
+      expect(rowSearchShell?.dataset.rowSearchOpen).toBe("true");
       expect(
         document.querySelector('input[aria-label="Select column to filter"]'),
       ).toBeNull();
@@ -2510,13 +2516,14 @@ describe("ActiveTableView filtering", () => {
       ).toBeNull();
 
       act(() => {
-        globalSearchButton?.dispatchEvent(
+        rowSearchInput?.dispatchEvent(
           new MouseEvent("click", { bubbles: true, cancelable: true }),
         );
       });
       await flush();
 
-      expect(rowSearchShell?.dataset.rowSearchOpen).toBe("false");
+      expect(rowSearchInput?.readOnly).toBe(true);
+      expect(rowSearchShell?.dataset.rowSearchOpen).toBe("true");
 
       act(() => {
         sortButton?.dispatchEvent(
@@ -3458,7 +3465,7 @@ describe("ActiveTableView filtering", () => {
     await flush();
 
     const searchInput = view.container.querySelector<HTMLInputElement>(
-      'input[aria-label="Global search"]',
+      'input[aria-label="Search in users"]',
     );
 
     expect(searchInput).not.toBeNull();
