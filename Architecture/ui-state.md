@@ -151,6 +151,7 @@ Command-palette action registrations are the one allowed React-context exception
 ## Theme State Rules
 
 - `themeMode` is the persisted source of truth for Studio appearance and MUST be one of `light`, `dark`, or `system`.
+- Studio MUST expose a visible header theme control (`StudioThemeToggle`) with Light, Dark, and System options that writes only through `setThemeMode`. The command-palette Appearance section remains available and MUST share that same preference; it MUST NOT introduce a second theme store.
 - `isDarkMode` is a derived compatibility field that reflects the resolved theme currently applied to Studio surfaces.
 - `system` mode MUST resolve from `window.matchMedia("(prefers-color-scheme: dark)")` when available, with `document.documentElement.classList.contains("dark")` only as a compatibility fallback when media queries are unavailable.
 - System-theme observation MUST only write back into Studio state while `themeMode === "system"`.
