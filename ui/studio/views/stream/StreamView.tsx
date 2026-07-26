@@ -782,6 +782,7 @@ function StreamSearchHeaderControl(props: {
       <ExpandableSearchControl
         alignment="left"
         expandedWidthClassName="w-full"
+        placeholder="Search events..."
         rowSearch={streamSearch}
         supportsSearch
       />
